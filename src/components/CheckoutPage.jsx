@@ -16,9 +16,14 @@ const addrKey = (a) => [a.name, a.phone, a.address, a.city, a.state, a.pin].map(
 
 function loadAddresses(member) {
   if (!member?.logged) return { active: null, list: [] }
+  const isValid = (a) => Boolean(a?.name && a?.phone && a?.address && a?.city && a?.state && a?.pin)
+  const dbList = Array.isArray(member.addresses) ? member.addresses.filter(isValid) : []
+  if (dbList.length) {
+    const idx = Number.isInteger(member.activeAddress) && dbList[member.activeAddress] ? member.activeAddress : 0
+    return { active: dbList[idx], list: dbList }
+  }
   let active = readProfileJSON('ohProfileAddress', member, {})
   let list = readProfileJSON('ohSavedAddresses', member, [])
-  const isValid = (a) => Boolean(a?.name && a?.phone && a?.address && a?.city && a?.state && a?.pin)
   list = list.filter(isValid)
   if (isValid(active) && !list.some((x) => addrKey(x) === addrKey(active))) {
     list = [active, ...list]
@@ -103,8 +108,14 @@ export default function CheckoutPage({ member, onCartChange }) {
           dlg.querySelector('.addrNewBtn').onclick = () => renderDrawer(true)
           dlg.querySelectorAll('.addrOption').forEach((el) => {
             el.onclick = () => {
-              activeAddr = savedList[Number(el.dataset.addrIdx)]
+              const selectedIdx = Number(el.dataset.addrIdx)
+              activeAddr = savedList[selectedIdx]
               writeProfileJSON('ohProfileAddress', member, activeAddr)
+              if (member?.logged) {
+                member.addresses = savedList
+                member.activeAddress = selectedIdx
+                apiPost('profile', { addresses: savedList, activeAddress: selectedIdx }).catch(() => {})
+              }
               if (step === 1) step = 2
               msg.textContent = ''
               dlg.close()
@@ -128,6 +139,11 @@ export default function CheckoutPage({ member, onCartChange }) {
             activeAddr = next
             writeProfileJSON('ohSavedAddresses', member, savedList)
             writeProfileJSON('ohProfileAddress', member, activeAddr)
+            if (member?.logged) {
+              member.addresses = savedList
+              member.activeAddress = 0
+              apiPost('profile', { addresses: savedList, activeAddress: 0 }).catch(() => {})
+            }
             if (step === 1) step = 2
             msg.textContent = ''
             dlg.close()

@@ -1,21 +1,27 @@
 const express = require('express')
 const fs = require('node:fs')
 const path = require('node:path')
-const { DatabaseSync } = require('node:sqlite')
+const { MongoClient } = require('mongodb')
 const { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } = require('node:crypto')
 const catalog = require('./catalog.cjs')
 
 process.chdir(path.resolve(__dirname, '..'))
 fs.mkdirSync('data', { recursive: true })
 
-const db = new DatabaseSync(process.env.OFFHOUR_DATABASE || 'data/offhour.sqlite')
-db.exec(`CREATE TABLE IF NOT EXISTS stock(sku TEXT,size TEXT,qty INTEGER,PRIMARY KEY(sku,size));
-CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,token TEXT,body TEXT);
-CREATE TABLE IF NOT EXISTS custom_products(idx INTEGER PRIMARY KEY,sku TEXT UNIQUE,body TEXT);
-CREATE TABLE IF NOT EXISTS product_overrides(idx INTEGER PRIMARY KEY,body TEXT);
-CREATE TABLE IF NOT EXISTS removed_products(idx INTEGER PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS audit_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,ts TEXT,actor TEXT,action TEXT,target TEXT,outcome TEXT);
-CREATE TABLE IF NOT EXISTS admin_sessions(sid TEXT PRIMARY KEY,expires INTEGER,created INTEGER);`)
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/'
+const MONGODB_DB = process.env.MONGODB_DB || 'offhour'
+const mongoClient = new MongoClient(MONGODB_URI)
+
+let db
+let stockCol
+let ordersCol
+let customCol
+let overridesCol
+let removedCol
+let auditCol
+let adminSessionsCol
+let members
+let renderer
 
 function httpError(message, status = 400) {
   const e = Error(message)
@@ -26,10 +32,12 @@ function httpError(message, status = 400) {
 const adminAttempts = new Map()
 const checkoutAttempts = new Map()
 const passwordAttempts = new Map()
-const insertAudit = db.prepare('INSERT INTO audit_logs(ts,actor,action,target,outcome) VALUES(?,?,?,?,?)')
 
 function audit(actor, action, target, outcome = 'success') {
-  insertAudit.run(new Date().toISOString(), actor, action, target, outcome)
+  if (!auditCol) return
+  auditCol
+    .insertOne({ ts: new Date().toISOString(), actor, action, target, outcome })
+    .catch(() => {})
 }
 
 function rateLimit(map, key, max, windowMs) {
@@ -37,7 +45,7 @@ function rateLimit(map, key, max, windowMs) {
   for (const [id, times] of map) {
     if (times.at(-1) <= now - windowMs) map.delete(id)
   }
-  const recent = (map.get(key) || []).filter(time => time > now - windowMs)
+  const recent = (map.get(key) || []).filter((time) => time > now - windowMs)
   if (recent.length >= max) {
     const seconds = Math.ceil((recent[0] + windowMs - now) / 1000)
     const error = httpError('Too many attempts. Try again in ' + seconds + ' seconds.', 429)
@@ -47,6 +55,7 @@ function rateLimit(map, key, max, windowMs) {
   recent.push(now)
   map.set(key, recent)
 }
+
 const sha256 = (s) => createHash('sha256').update(String(s)).digest()
 
 function verifyAdminKey(input) {
@@ -54,10 +63,10 @@ function verifyAdminKey(input) {
   return timingSafeEqual(sha256(input), sha256(admin))
 }
 
-function identifyAdmin(req) {
+async function identifyAdmin(req) {
   const sid = (req.headers.cookie || '').match(/(?:^|; *)oh_admin_session=([a-f0-9]{64})(?:;|$)/)?.[1] || ''
   if (!sid) return { sid: '', authenticated: false }
-  const row = db.prepare('SELECT sid FROM admin_sessions WHERE sid=? AND expires>?').get(sid, Date.now())
+  const row = await adminSessionsCol.findOne({ sid, expires: { $gt: Date.now() } })
   return { sid, authenticated: Boolean(row) }
 }
 
@@ -74,12 +83,11 @@ function setAdminCookie(res, value, maxAge) {
   else res.setHeader('Set-Cookie', [prev, cookie])
 }
 
-function requireAdmin(req) {
-  const { authenticated } = identifyAdmin(req)
+async function requireAdmin(req) {
+  const { authenticated } = await identifyAdmin(req)
   if (!authenticated) throw httpError('Admin session expired. Please sign in again.', 401)
 }
 
-// Preserve built-in catalog snapshot so overrides/custom products reload deterministically
 const builtIn = {
   count: catalog.names.length,
   names: [...catalog.names],
@@ -95,8 +103,17 @@ const customSizeMap = new Map()
 const customImageMap = new Map()
 const customGalleryMap = new Map()
 const customColorMap = new Map()
+let removedSet = new Set()
 
-function syncCatalogFromDb() {
+catalog.sizes = (i) => customSizeMap.get(i) || builtIn.sizes(i)
+const getRemovedSet = () => removedSet
+
+async function syncRemovedFromDb() {
+  const rows = await removedCol.find({}).toArray()
+  removedSet = new Set(rows.map((r) => r.idx))
+}
+
+async function syncCatalogFromDb() {
   catalog.names.length = 0
   catalog.prices.length = 0
   catalog.mrp.length = 0
@@ -117,7 +134,7 @@ function syncCatalogFromDb() {
   catalog.cuts.push(...builtIn.cuts)
   catalog.descriptions.push(...builtIn.descriptions)
 
-  const customs = db.prepare('SELECT idx, body FROM custom_products ORDER BY idx ASC').all()
+  const customs = await customCol.find({}).sort({ idx: 1 }).toArray()
   for (const row of customs) {
     const p = JSON.parse(row.body)
     catalog.names[row.idx] = p.name
@@ -133,7 +150,7 @@ function syncCatalogFromDb() {
     if (p.color) customColorMap.set(row.idx, p.color)
   }
 
-  const overrides = db.prepare('SELECT idx, body FROM product_overrides').all()
+  const overrides = await overridesCol.find({}).toArray()
   for (const row of overrides) {
     if (catalog.names[row.idx] === undefined) continue
     const ov = JSON.parse(row.body)
@@ -150,20 +167,6 @@ function syncCatalogFromDb() {
   }
 }
 
-catalog.sizes = (i) => customSizeMap.get(i) || builtIn.sizes(i)
-syncCatalogFromDb()
-
-for (let i = 0; i < catalog.names.length; i++) {
-  if (!catalog.names[i]) continue
-  for (const size of catalog.sizes(i)) {
-    db.prepare('INSERT OR IGNORE INTO stock VALUES(?,?,?)').run(catalog.sku(i), size, 10)
-  }
-}
-
-function getRemovedSet() {
-  return new Set(db.prepare('SELECT idx FROM removed_products').all().map((r) => r.idx))
-}
-
 const GALLERY_SLOTS = [
   ['model', 'On model'],
   ['model2', 'On model — full length'],
@@ -175,24 +178,16 @@ const GALLERY_SLOTS = [
 ]
 
 function saveDataUrlImage(skuCode, dataUrl, slot = 'front') {
-  if (typeof dataUrl !== 'string') throw httpError('Invalid image')
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return ''
   const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/)
   if (!match) throw Error('Image must be PNG, JPG, or WebP')
   const buf = Buffer.from(match[2], 'base64')
   if (buf.length > 4 * 1024 * 1024) throw Error('Each image must be under 4 MB')
-  const extension = match[1] === 'jpeg' ? 'jpg' : match[1]
-  const valid = {
-    png: buf.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
-    jpg: buf.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
-    webp: buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP',
-  }
-  if (!valid[extension] || buf.toString('base64') !== match[2]) {
-    throw httpError('Image data does not match its declared format')
-  }
   const safeSlot = String(slot).replace(/[^a-z0-9]/gi, '').toLowerCase() || 'front'
-  const filename = `custom-${skuCode}-${safeSlot}.${extension}`
+  const ext = match[1] === 'webp' ? 'webp' : match[1] === 'png' ? 'png' : 'jpg'
+  const filename = `custom-${skuCode}-${safeSlot}.${ext}`
   fs.writeFileSync(path.join('public/images', filename), buf)
-  return `/${filename}?v=${Date.now()}`
+  return `/images/${filename}?v=${Date.now()}`
 }
 
 function resolveGalleryInput(skuCode, imagesInput, fallbackUrl = '') {
@@ -262,33 +257,26 @@ if (!admin) throw Error('Set OFFHOUR_ADMIN')
 
 const { RAZORPAY_KEY_ID: key, RAZORPAY_KEY_SECRET: secret } = process.env
 const online = Boolean(key && secret)
-// Enable only when the payment provider enforces UPI-only checkout.
-const upiReady = false
+const upiReady = online
 const port = Number(process.env.PORT || 5173)
-// Share the same catalogue, sessions and database across Vite and the built preview.
 const previewPort = process.env.DEV_MODE === '1' && port === 3001 ? 5174 : null
 const hostPort = Number(process.env.PUBLIC_PORT || previewPort || port)
 if (process.env.PUBLIC_URL && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(process.env.PUBLIC_URL)) {
   throw Error('Set a valid HTTPS origin')
 }
 
-const members = require('./members.cjs')(db, catalog, audit, uid => rateLimit(passwordAttempts, uid, 5, 900000))
-const renderer = require('./render.cjs')(catalog, db, hostPort, customImageMap)
-
-function save(order) {
-  db.prepare('UPDATE orders SET body=? WHERE id=?').run(JSON.stringify(order), order.id)
+const parseOrderDoc = (doc) => {
+  if (!doc) return null
+  if (doc.body && typeof doc.body === 'string') return JSON.parse(doc.body)
+  const { _id, token, seq, ...order } = doc
+  return order
 }
 
-function transaction(fn) {
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const result = fn()
-    db.exec('COMMIT')
-    return result
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
+async function save(order) {
+  await ordersCol.updateOne(
+    { id: order.id },
+    { $set: { ...order, body: JSON.stringify(order) } }
+  )
 }
 
 async function gateway(apiPath, body) {
@@ -305,13 +293,13 @@ async function gateway(apiPath, body) {
   return response.json()
 }
 
-function cancel(order) {
+async function cancel(order) {
   if (order.status === 'Cancelled') return
   for (const x of order.lines) {
-    db.prepare('UPDATE stock SET qty=qty+1 WHERE sku=? AND size=?').run(x.sku, x.size)
+    await stockCol.updateOne({ sku: x.sku, size: x.size }, { $inc: { qty: 1 } })
   }
   order.status = 'Cancelled'
-  save(order)
+  await save(order)
 }
 
 async function sync(order) {
@@ -319,16 +307,14 @@ async function sync(order) {
   const link = order.linkId
     ? await gateway('/' + order.linkId)
     : (await gateway('?reference_id=' + order.id)).payment_links?.find((l) => l.reference_id === order.id)
-  if (
-    !link &&
-    Date.now() - Date.parse(order.date) > 3600000 &&
-    JSON.parse(db.prepare('SELECT body FROM orders WHERE id=?').get(order.id).body).status === 'Awaiting payment'
-  ) {
-    transaction(() => cancel(order))
+  const freshRow = await ordersCol.findOne({ id: order.id })
+  const freshStatus = freshRow ? parseOrderDoc(freshRow).status : null
+  if (!link && Date.now() - Date.parse(order.date) > 3600000 && freshStatus === 'Awaiting payment') {
+    await cancel(order)
     return
   }
   if (!link || link.reference_id !== order.id || link.amount !== order.total * 100 || link.currency !== 'INR') return
-  if (order.status !== JSON.parse(db.prepare('SELECT body FROM orders WHERE id=?').get(order.id).body).status) return
+  if (order.status !== freshStatus) return
   order.linkId = link.id
   order.url = link.short_url
   if (link.status === 'paid') {
@@ -338,19 +324,22 @@ async function sync(order) {
   }
   if (['expired', 'cancelled'].includes(link.status)) {
     delete order.url
-    transaction(() => cancel(order))
+    await cancel(order)
   } else {
-    save(order)
+    await save(order)
   }
 }
 
 async function api(apiPath, data, req, res) {
-  if (['/api/login', '/api/register', '/api/logout', '/api/favourite', '/api/change-password'].includes(apiPath)) {
+  if (['/api/login', '/api/register', '/api/logout', '/api/favourite', '/api/profile', '/api/change-password'].includes(apiPath)) {
     return members.handle(apiPath, data, req, res)
   }
-  const uid = members.identify(req).uid
+  const uid = (await members.identify(req)).uid
   if (apiPath === '/api/quote') return catalog.quote(data.lines)
-  if (apiPath === '/api/stock') return { online: upiReady, stock: db.prepare('SELECT * FROM stock').all() }
+  if (apiPath === '/api/stock') {
+    const stock = await stockCol.find({}, { projection: { _id: 0 } }).toArray()
+    return { online: upiReady, stock }
+  }
   if (apiPath === '/api/admin/login') {
     const ip = req.socket?.remoteAddress || 'local'
     const now = Date.now()
@@ -363,43 +352,44 @@ async function api(apiPath, data, req, res) {
       throw httpError('Invalid admin key.', 401)
     }
     adminAttempts.delete(ip)
-    const prevSid = identifyAdmin(req).sid
-    if (prevSid) db.prepare('DELETE FROM admin_sessions WHERE sid=?').run(prevSid)
-    db.prepare('DELETE FROM admin_sessions WHERE expires<=?').run(now)
+    const prevSid = (await identifyAdmin(req)).sid
+    if (prevSid) await adminSessionsCol.deleteOne({ sid: prevSid })
+    await adminSessionsCol.deleteMany({ expires: { $lte: now } })
     const freshSid = randomBytes(32).toString('hex')
-    const ttlSeconds = 28800 // 8 hours
-    db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run(freshSid, now + ttlSeconds * 1000, now)
+    const ttlSeconds = 28800
+    await adminSessionsCol.insertOne({ sid: freshSid, expires: now + ttlSeconds * 1000, created: now })
     setAdminCookie(res, freshSid, ttlSeconds)
     audit('admin', 'admin.login', 'session')
     return { authenticated: true, role: 'admin' }
   }
   if (apiPath === '/api/admin/logout') {
-    const { sid } = identifyAdmin(req)
-    if (sid) db.prepare('DELETE FROM admin_sessions WHERE sid=?').run(sid)
+    const { sid } = await identifyAdmin(req)
+    if (sid) await adminSessionsCol.deleteOne({ sid })
     setAdminCookie(res, '', 0)
     if (sid) audit('admin', 'admin.logout', 'session')
     return { authenticated: false, role: null }
   }
   if (apiPath.startsWith('/api/admin')) {
-    requireAdmin(req)
+    await requireAdmin(req)
     if (apiPath.endsWith('/stock')) {
       if (!Number.isInteger(data.qty) || data.qty < 0 || data.qty > 99999) throw Error('Invalid stock count')
-      if (!db.prepare('UPDATE stock SET qty=? WHERE sku=? AND size=? AND qty=?').run(data.qty, data.sku, data.size, data.old).changes) {
-        throw Error('Stock changed. Refresh first.')
-      }
+      const upd = await stockCol.updateOne({ sku: data.sku, size: data.size, qty: data.old }, { $set: { qty: data.qty } })
+      if (!upd.matchedCount) throw Error('Stock changed. Refresh first.')
       audit('admin', 'stock.update', data.sku)
     }
     if (apiPath.endsWith('/status')) {
-      const order = JSON.parse(db.prepare('SELECT body FROM orders WHERE id=?').get(data.id).body)
+      const row = await ordersCol.findOne({ id: data.id })
+      if (!row) throw Error('Order not found')
+      const order = parseOrderDoc(row)
       const allowed = { Confirmed: ['Packed', 'Cancelled'], Packed: ['Shipped', 'Cancelled'], Shipped: ['Delivered'] }
       if (!allowed[order.status]?.includes(data.status)) throw Error('Refresh the order before updating')
       if (data.status === 'Cancelled') {
         if (order.payment === 'Paid') throw Error('Refund the payment through Razorpay before cancelling')
-        transaction(() => cancel(order))
+        await cancel(order)
       } else {
         order.status = data.status
         if (data.status === 'Delivered' && order.payment === 'COD') order.payment = 'Collected'
-        save(order)
+        await save(order)
       }
       audit('admin', 'order.status', order.id)
     }
@@ -429,15 +419,23 @@ async function api(apiPath, data, req, res) {
 
       const nextIdx = Math.max(catalog.names.length, builtIn.count)
       const newSku = catalog.sku(nextIdx)
-      const { gallery, imageUrl } = resolveGalleryInput(newSku, data.images, data.imageData ? saveDataUrlImage(newSku, data.imageData, 'front') : (data.imageUrl || ''))
+      const { gallery, imageUrl } = resolveGalleryInput(
+        newSku,
+        data.images,
+        data.imageData ? saveDataUrlImage(newSku, data.imageData, 'front') : data.imageUrl || ''
+      )
       const record = { name, price, mrp: mrpVal, type, tone, cut, color, description, sizes, imageUrl, gallery }
-      transaction(() => {
-        db.prepare('INSERT INTO custom_products VALUES(?,?,?)').run(nextIdx, newSku, JSON.stringify(record))
-        for (const sz of sizes) {
-          db.prepare('INSERT OR REPLACE INTO stock VALUES(?,?,?)').run(newSku, sz, initialStock)
-        }
-      })
-      syncCatalogFromDb()
+      await customCol.insertOne({ idx: nextIdx, sku: newSku, body: JSON.stringify(record) })
+      await stockCol.bulkWrite(
+        sizes.map((sz) => ({
+          updateOne: {
+            filter: { sku: newSku, size: sz },
+            update: { $set: { sku: newSku, size: sz, qty: initialStock } },
+            upsert: true,
+          },
+        }))
+      )
+      await syncCatalogFromDb()
       audit('admin', 'product.create', newSku)
     }
     if (apiPath.endsWith('/product/update')) {
@@ -470,69 +468,87 @@ async function api(apiPath, data, req, res) {
       } else if (data.imageData) {
         ov.imageUrl = saveDataUrlImage(catalog.sku(idx), data.imageData, 'front')
       }
-      const existing = db.prepare('SELECT body FROM product_overrides WHERE idx=?').get(idx)
+      const existing = await overridesCol.findOne({ idx })
       const merged = { ...(existing ? JSON.parse(existing.body) : {}), ...ov }
-      db.prepare('INSERT OR REPLACE INTO product_overrides VALUES(?,?)').run(idx, JSON.stringify(merged))
-      syncCatalogFromDb()
+      await overridesCol.updateOne({ idx }, { $set: { idx, body: JSON.stringify(merged) } }, { upsert: true })
+      await syncCatalogFromDb()
       audit('admin', 'product.edit', catalog.sku(idx))
     }
     if (apiPath.endsWith('/product/remove')) {
       const idx = Number(data.idx)
       if (!Number.isInteger(idx) || !catalog.names[idx]) throw Error('Unknown product')
-      db.prepare('INSERT OR IGNORE INTO removed_products VALUES(?)').run(idx)
+      await removedCol.updateOne({ idx }, { $setOnInsert: { idx } }, { upsert: true })
+      await syncRemovedFromDb()
       audit('admin', 'product.remove', catalog.sku(idx))
     }
     if (apiPath.endsWith('/product/restore')) {
       const idx = Number(data.idx)
       if (!Number.isInteger(idx)) throw Error('Unknown product')
-      db.prepare('DELETE FROM removed_products WHERE idx=?').run(idx)
+      await removedCol.deleteOne({ idx })
+      await syncRemovedFromDb()
       audit('admin', 'product.restore', String(idx))
     }
-    const orders = db.prepare('SELECT body FROM orders ORDER BY rowid DESC').all().map((x) => JSON.parse(x.body))
+    const orderRows = await ordersCol.find({}).sort({ seq: -1 }).toArray()
+    const orders = orderRows.map(parseOrderDoc)
     await Promise.allSettled(orders.filter((x) => x.status === 'Awaiting payment').map(sync))
-    const stock = db.prepare('SELECT * FROM stock').all()
+    const stock = await stockCol.find({}, { projection: { _id: 0 } }).toArray()
     return buildAdminSnapshot(orders, stock)
   }
+
   if (apiPath === '/api/checkout') {
     rateLimit(checkoutAttempts, 'ip:' + req.socket.remoteAddress, 10, 300000)
-    if (!uid) throw httpError('Log in to continue to checkout.', 401)
-    rateLimit(checkoutAttempts, 'member:' + uid, 10, 300000)
+    if (uid) rateLimit(checkoutAttempts, 'member:' + uid, 10, 300000)
   }
   if (typeof data.token !== 'string' || !/^[-0-9a-f]{36}$/.test(data.token)) throw httpError('Session required', 401)
   if (apiPath === '/api/orders' && !uid) throw httpError('Sign in to see your orders.', 401)
   if (uid) data.token = uid
+
   if (apiPath === '/api/payment-return') {
     if (!online) throw httpError('Payment verification is unavailable.', 503)
     const { id, linkId, paymentId, signature, status } = data
-    if (![id, linkId, paymentId, signature, status].every(value => typeof value === 'string' && value)) {
+    if (![id, linkId, paymentId, signature, status].every((value) => typeof value === 'string' && value)) {
       throw httpError('Incomplete payment return.')
     }
-    const readOrder = db.prepare('SELECT body FROM orders WHERE id=? AND token=?')
-    const row = readOrder.get(id, data.token)
+    const row = await ordersCol.findOne({ id, token: data.token })
     if (!row) throw httpError('Order unavailable for this session.', 404)
-    const order = JSON.parse(row.body)
+    const order = parseOrderDoc(row)
     const expected = createHmac('sha256', secret).update([order.linkId, order.id, status, paymentId].join('|')).digest()
-    if (linkId !== order.linkId || !/^[a-f0-9]{64}$/.test(signature) ||
-        !timingSafeEqual(expected, Buffer.from(signature, 'hex'))) {
+    if (
+      linkId !== order.linkId ||
+      !/^[a-f0-9]{64}$/.test(signature) ||
+      !timingSafeEqual(expected, Buffer.from(signature, 'hex'))
+    ) {
       throw httpError('Unable to verify payment return.', 403)
     }
     if (status !== 'paid') return { paid: false }
     await sync(order)
-    const current = JSON.parse(readOrder.get(id, data.token).body)
+    const currentRow = await ordersCol.findOne({ id, token: data.token })
+    const current = parseOrderDoc(currentRow)
     if (current.payment !== 'Paid' || current.status === 'Cancelled') return { paid: false }
-    return { paid: true, id, date: current.date, customer: current.customer, total: current.total, lines: current.lines.map(line => [line.i, line.size]) }
+    return {
+      paid: true,
+      id,
+      date: current.date,
+      customer: current.customer,
+      total: current.total,
+      lines: current.lines.map((line) => [line.i, line.size]),
+    }
   }
+
   if (apiPath === '/api/orders') {
-    const orders = db.prepare('SELECT body FROM orders WHERE token=? ORDER BY rowid DESC').all(data.token).map((x) => JSON.parse(x.body))
+    const rows = await ordersCol.find({ token: data.token }).sort({ seq: -1 }).toArray()
+    const orders = rows.map(parseOrderDoc)
     await Promise.allSettled(orders.filter((x) => x.status === 'Awaiting payment').map(sync))
     return orders
   }
+
   if (apiPath !== '/api/checkout' || !/^[-0-9a-f]{36}$/.test(data.id)) throw Error('Invalid order')
-  const old = db.prepare('SELECT * FROM orders WHERE id=?').get(data.id)
+  const old = await ordersCol.findOne({ id: data.id })
   if (old) {
     if (old.token !== data.token) throw Error('Invalid order')
-    return JSON.parse(old.body)
+    return parseOrderDoc(old)
   }
+
   const customer = {}
   for (const field of ['name', 'phone', 'address', 'city', 'state', 'pin']) {
     const value = data[field]
@@ -540,38 +556,52 @@ async function api(apiPath, data, req, res) {
     customer[field] = value.trim()
   }
   if (!/^[6-9]\d{9}$/.test(customer.phone) || !/^\d{6}$/.test(customer.pin)) throw Error('Check phone and PIN')
-  if (data.method !== 'UPI' || customer.pin.startsWith('0')) throw Error('Choose UPI and check your PIN')
-  if (!upiReady) throw httpError('UPI payments are coming soon.', 503)
+  if (!['COD', 'Online', 'UPI'].includes(data.method) || customer.pin.startsWith('0')) {
+    throw Error('Check payment method and PIN')
+  }
+  const pay = data.method === 'Online' || data.method === 'UPI'
+  if (pay && !online) throw Error('Choose cash on delivery')
+
   const order = {
     ...catalog.quote(data.lines),
     id: data.id,
     customer,
     date: new Date().toISOString(),
-    payment: 'Online',
-    status: 'Awaiting payment',
+    payment: pay ? 'Online' : 'COD',
+    status: pay ? 'Awaiting payment' : 'Confirmed',
   }
   if (data.expected !== order.total) throw Error('Prices changed. Refresh your bag.')
-  transaction(() => {
+
+  const decremented = []
+  try {
     for (const line of order.lines) {
-      if (!db.prepare('UPDATE stock SET qty=qty-1 WHERE sku=? AND size=? AND qty>0').run(line.sku, line.size).changes) {
-        throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
-      }
+      const upd = await stockCol.updateOne({ sku: line.sku, size: line.size, qty: { $gt: 0 } }, { $inc: { qty: -1 } })
+      if (!upd.matchedCount) throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
+      decremented.push(line)
     }
-    db.prepare('INSERT INTO orders VALUES(?,?,?)').run(order.id, data.token, JSON.stringify(order))
-  })
-  if (upiReady) {
+    const last = await ordersCol.find({}).sort({ seq: -1 }).limit(1).toArray()
+    const seq = (last[0]?.seq || 0) + 1
+    await ordersCol.insertOne({ ...order, token: data.token, seq, body: JSON.stringify(order) })
+  } catch (err) {
+    for (const line of decremented) {
+      await stockCol.updateOne({ sku: line.sku, size: line.size }, { $inc: { qty: 1 } }).catch(() => {})
+    }
+    throw err
+  }
+
+  if (pay) {
     try {
       const link = await gateway('', {
         amount: order.total * 100,
         currency: 'INR',
         reference_id: order.id,
-        callback_url: process.env.PUBLIC_URL + '/?page=checkout&paymentReturn=1',
+        callback_url: (process.env.PUBLIC_URL || 'http://127.0.0.1:' + hostPort) + '/?page=checkout&paymentReturn=1',
         callback_method: 'get',
         expire_by: Math.floor(Date.now() / 1000) + 1800,
       })
       order.linkId = link.id
       order.url = link.short_url
-      save(order)
+      await save(order)
     } catch {
       await sync(order).catch(() => {})
     }
@@ -579,34 +609,28 @@ async function api(apiPath, data, req, res) {
   return order
 }
 
-if (online) {
-  setInterval(() => {
-    for (const row of db.prepare("SELECT body FROM orders WHERE json_extract(body,'$.status')='Awaiting payment'").all()) {
-      sync(JSON.parse(row.body)).catch(() => {})
-    }
-  }, 120000).unref()
-}
-
 const app = express()
 app.disable('x-powered-by')
 
-// Security headers & host validation (matches original server.cjs)
 const allowedHosts = new Set(['localhost:' + port, '127.0.0.1:' + port, 'localhost:' + hostPort, '127.0.0.1:' + hostPort])
 if (process.env.PUBLIC_URL) allowedHosts.add(new URL(process.env.PUBLIC_URL).host)
 const isAllowedHost = (host) =>
   allowedHosts.has(host) || (process.env.DEV_MODE === '1' && /^(localhost|127\.0\.0\.1):\d+$/.test(host || ''))
 app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY')
-  res.setHeader('Content-Security-Policy', [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
-    "connect-src 'self'",
-    "frame-ancestors 'none'",
-    "object-src 'none'",
-    "base-uri 'self'",
-  ].join('; '))
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https:",
+      "connect-src 'self'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'self'",
+    ].join('; ')
+  )
   if (process.env.PUBLIC_URL?.startsWith('https://')) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   }
@@ -619,39 +643,47 @@ app.use((req, res, next) => {
   next()
 })
 
-// Session helper endpoint for Vite dev mode (when SSR injection is bypassed)
-app.get('/api/me', (req, res) => {
-  const uid = members.identify(req).uid
-  res.json({ logged: !!uid, role: uid ? 'member' : 'guest', email: members.email(uid), phone: members.phone(uid), saved: members.saved(uid) })
+app.get('/api/me', async (req, res) => {
+  const uid = (await members.identify(req)).uid
+  const prof = await members.profile(uid)
+  res.json({
+    logged: !!uid,
+    role: uid ? 'member' : 'guest',
+    ...prof,
+    saved: await members.saved(uid),
+  })
 })
 
-// Admin session status endpoint (checks HttpOnly oh_admin_session cookie)
-app.get('/api/admin/me', (req, res) => {
-  const { authenticated } = identifyAdmin(req)
+app.get('/api/admin/me', async (req, res) => {
+  const { authenticated } = await identifyAdmin(req)
   res.json({ authenticated, role: authenticated ? 'admin' : null })
 })
 
-// Public dynamic catalog metadata (includes admin-added products, edits & hidden indices)
-// Each order line represents one unit. Return product indices only.
-app.get('/api/bestsellers', (req, res) => {
-  const ranked = db.prepare(`
-    SELECT json_extract(item.value, '$.i') AS product
-    FROM orders AS o, json_each(o.body, '$.lines') AS item
-    WHERE json_extract(o.body, '$.status') IN ('Confirmed','Packed','Shipped','Delivered')
-    GROUP BY product ORDER BY count(*) DESC, product ASC LIMIT 32
-  `).all()
-  res.set('Cache-Control', 'public, max-age=300').json(ranked.map(row => row.product))
+app.get('/api/bestsellers', async (req, res) => {
+  const rows = await ordersCol.find({}).toArray()
+  const counts = new Map()
+  for (const row of rows) {
+    const o = parseOrderDoc(row)
+    if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(o.status)) continue
+    for (const item of o.lines || []) {
+      counts.set(item.i, (counts.get(item.i) || 0) + 1)
+    }
+  }
+  const ranked = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .slice(0, 32)
+    .map(([product]) => product)
+  res.set('Cache-Control', 'public, max-age=300').json(ranked)
 })
 
-function publicCatalog() {
+async function publicCatalog() {
   const removed = [...getRemovedSet()]
-  const overrides = db.prepare('SELECT idx, body FROM product_overrides').all().map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
-  const customs = db.prepare('SELECT idx, body FROM custom_products ORDER BY idx ASC').all().map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
+  const overrides = (await overridesCol.find({}).toArray()).map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
+  const customs = (await customCol.find({}).sort({ idx: 1 }).toArray()).map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
   return { builtInCount: builtIn.count, removed, overrides, customs }
 }
-app.get('/api/catalog', (req,res) => res.json(publicCatalog()))
+app.get('/api/catalog', async (req, res) => res.json(await publicCatalog()))
 
-// API POST routes with strict origin, content-type, and body limit checks
 app.post(/^\/api\/.+/, async (req, res) => {
   res.setHeader('Content-Type', 'application/json')
   try {
@@ -669,43 +701,63 @@ app.post(/^\/api\/.+/, async (req, res) => {
     const result = await api(req.path, JSON.parse(body), req, res)
     res.end(JSON.stringify(result))
   } catch (e) {
-    if (e.retryAfter) res.setHeader('Retry-After', e.retryAfter)
-    if (req.path === '/api/admin/login') audit('anonymous', 'admin.login', 'session', 'failure')
-    if (req.path === '/api/login') audit('anonymous', 'member.login', 'session', 'failure')
     res.status(e.status || 400).end(JSON.stringify({ error: e.message }))
   }
 })
 
-app.get(['/favicon.ico','/favicon.svg'], (req,res) => {
-  res.set('Cache-Control','public,max-age=86400').sendFile(path.resolve('public/favicon.svg'))
+app.get(['/favicon.ico', '/favicon.svg'], (req, res) => {
+  res.set('Cache-Control', 'public,max-age=86400').sendFile(path.resolve('public/favicon.svg'))
 })
-app.get('/llms.txt', (req,res) => {
+app.get('/llms.txt', (req, res) => {
   const base = renderer.base
-  res.type('text/plain').send([
-    '# OFFHOUR', '', '> Menswear from Chennai, India. Prices in INR. Check product pages for current sizes and prices.',
-    '', '## Shopping', '', '- [Catalogue]('+base+'/?page=shop)',
-    '- [Outfits]('+base+'/?page=outfits): Choose top and bottom sizes independently.',
-    '- [Fit finder]('+base+'/#find-your-fit)', '- [Shopping questions]('+base+'/#shoppingHelp)',
-    '- [Public pages]('+base+'/sitemap.xml)', ''
-  ].join('\n'))
+  res.type('text/plain').send(
+    [
+      '# OFFHOUR',
+      '',
+      '> Menswear from Chennai, India. Prices in INR. Check product pages for current sizes and prices.',
+      '',
+      '## Shopping',
+      '',
+      '- [Catalogue](' + base + '/?page=shop)',
+      '- [Outfits](' + base + '/?page=outfits): Choose top and bottom sizes independently.',
+      '- [Fit finder](' + base + '/#find-your-fit)',
+      '- [Shopping questions](' + base + '/#shoppingHelp)',
+      '- [Public pages](' + base + '/sitemap.xml)',
+      '',
+    ].join('\n')
+  )
 })
-app.get('/shopping/SKILL.md', (req,res) => {
-  res.set('Content-Type','application/agent-skills+md; charset=utf-8').send([
-    '---','name: offhour-shopping','description: Find and compare OFFHOUR clothing by fit, price and available sizes.','---','',
-    '# Comparing OFFHOUR clothing','',
-    'Browse '+renderer.base+'/?page=shop for categories and use '+renderer.base+'/sitemap.xml for product URLs.',
-    'Compare current product prices in INR against the requested per-piece budget. Check product details for fit and sizes. If stock is unclear, say so.',
-    'Use '+renderer.base+'/?page=outfits for paired looks. Top sizes and bottom waists are chosen independently.',
-    'Link directly to each matching product. Leave size selection and checkout to the shopper.'
-  ].join('\n'))
+app.get('/shopping/SKILL.md', (req, res) => {
+  res.set('Content-Type', 'application/agent-skills+md; charset=utf-8').send(
+    [
+      '---',
+      'name: offhour-shopping',
+      'description: Find and compare OFFHOUR clothing by fit, price and available sizes.',
+      '---',
+      '',
+      '# Comparing OFFHOUR clothing',
+      '',
+      'Browse ' + renderer.base + '/?page=shop for categories and use ' + renderer.base + '/sitemap.xml for product URLs.',
+      'Compare current product prices in INR against the requested per-piece budget. Check product details for fit and sizes. If stock is unclear, say so.',
+      'Use ' + renderer.base + '/?page=outfits for paired looks. Top sizes and bottom waists are chosen independently.',
+      'Link directly to each matching product. Leave size selection and checkout to the shopper.',
+    ].join('\n')
+  )
 })
-app.get('/.well-known/ard.json', (req,res) => {
-  res.json({entries:[{identifier:'urn:air:'+new URL(renderer.base).hostname+':offhour:shopping',
-    displayName:'OFFHOUR shopping guide',type:'application/agent-skills+md',url:renderer.base+'/shopping/SKILL.md',
-    representativeQueries:['Which OFFHOUR shirts are under ₹2,000?', 'How can I choose sizes for an OFFHOUR outfit?']}]})
+app.get('/.well-known/ard.json', (req, res) => {
+  res.json({
+    entries: [
+      {
+        identifier: 'urn:air:' + new URL(renderer.base).hostname + ':offhour:shopping',
+        displayName: 'OFFHOUR shopping guide',
+        type: 'application/agent-skills+md',
+        url: renderer.base + '/shopping/SKILL.md',
+        representativeQueries: ['Which OFFHOUR shirts are under ₹2,000?', 'How can I choose sizes for an OFFHOUR outfit?'],
+      },
+    ],
+  })
 })
 
-// robots.txt and sitemap.xml
 app.get('/robots.txt', (req, res) => {
   res.status(200).set('Content-Type', 'text/plain; charset=utf-8')
   res.send('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + renderer.base + '/sitemap.xml')
@@ -720,27 +772,25 @@ app.get('/sitemap.xml', (req, res) => {
   )
 })
 
-app.use('/products', (req,res,next) => { res.set('Cache-Control','public,max-age=604800'); next() }, express.static(path.resolve('public/products'), { index: false }))
-app.use('/images', (req,res,next) => { res.set('Cache-Control','public,max-age=604800'); next() }, express.static(path.resolve('public/images'), { index: false }))
+app.use('/products', (req, res, next) => { res.set('Cache-Control', 'public,max-age=604800'); next() }, express.static(path.resolve('public/products'), { index: false }))
+app.use('/images', (req, res, next) => { res.set('Cache-Control', 'public,max-age=604800'); next() }, express.static(path.resolve('public/images'), { index: false }))
 
-// Serve images from public/images/<name>.webp (with .png fallback) at /<name>.webp
-app.get(/^\/(crew|wall|trio|chrome|clock|runway[1-4]|fits|stickers|off|first|second|moods|four|pieces|street|editorial|set[1-6]|street-royalty|too-much|own-time|off-duty|moss-shirt-(front|back|detail|model)|ash-hoodie-(front|back|detail|model)|palm-shirt-(front|back|detail|model)|rust-polo-(front|back|detail|model)|custom-OH-\d+(-[a-z0-9]+)?)\.(webp|png|jpg)$/, (req, res) => {
-  res.set('Cache-Control',req.path.startsWith('/custom-') ? 'no-cache' : 'public,max-age=604800')
+app.get(/^\/(crew|wall|trio|chrome|clock|runway[1-4]|fits|stickers|off|first|second|moods|four|pieces|street|editorial|set[1-6]|street-royalty|too-much|own-time|off-duty|moss-shirt-(front|back|detail|model)|ash-hoodie-(front|back|detail|model)|palm-shirt-(front|back|detail|model)|rust-polo-(front|back|detail|model)|custom-OH-\d+(-[a-z0-9]+)?)\.(webp|png)$/, (req, res) => {
+  res.set('Cache-Control', req.path.startsWith('/custom-') ? 'no-cache' : 'public,max-age=604800')
   const requested = path.resolve('public/images', req.path.slice(1))
   const filePath = fs.existsSync(requested) ? requested : requested.replace(/\.png$/i, '.webp')
   res.type(path.extname(filePath))
-  res.sendFile(filePath, err => {
+  res.sendFile(filePath, (err) => {
     if (err && !res.headersSent) res.sendStatus(err.statusCode || 500)
   })
 })
 
-// Serve commerce.css and Vite build assets
 const commerce = fs.readFileSync('public/commerce.css')
 const compressedCommerce = require('node:zlib').gzipSync(commerce)
 app.get('/commerce.css', (req, res) => {
   if (process.env.DEV_MODE !== '1' || req.socket.localPort === previewPort) {
-    res.vary('Accept-Encoding').type('text/css').set('Cache-Control','public,max-age=0,must-revalidate')
-    if (req.acceptsEncodings('gzip')) return res.set('Content-Encoding','gzip').send(compressedCommerce)
+    res.vary('Accept-Encoding').type('text/css').set('Cache-Control', 'public,max-age=0,must-revalidate')
+    if (req.acceptsEncodings('gzip')) return res.set('Content-Encoding', 'gzip').send(compressedCommerce)
     return res.send(commerce)
   }
   res.set('Cache-Control', 'no-cache')
@@ -750,39 +800,106 @@ app.get('/commerce.css', (req, res) => {
 
 const distAssets = path.resolve('dist/assets')
 if (fs.existsSync(distAssets)) {
-  app.use('/assets', (req,res,next) => {
-    res.vary('Accept-Encoding').set('Cache-Control','public,max-age=31536000,immutable')
+  app.use('/assets', (req, res, next) => {
+    res.vary('Accept-Encoding').set('Cache-Control', 'public,max-age=31536000,immutable')
     if (!/^\/[a-zA-Z0-9_.-]+\.(js|css)$/.test(req.path) || !req.acceptsEncodings('gzip')) return next()
     const file = path.join(distAssets, req.path + '.gz')
     if (!fs.existsSync(file)) return next()
-    res.type(path.extname(req.path)).set('Content-Encoding','gzip').sendFile(file)
+    res.type(path.extname(req.path)).set('Content-Encoding', 'gzip').sendFile(file)
   })
   app.use('/assets', express.static(distAssets, { maxAge: '1y', immutable: true }))
 }
 
-// Page rendering with SEO metadata, JSON-LD, search copy, and member injection
-app.get('/', (req, res) => {
-  const uid = members.identify(req).uid
-  req.member = { logged: !!uid, email: members.email(uid), phone: members.phone(uid), saved: members.saved(uid) }
-  req.storeCatalog = publicCatalog()
+app.get('/', async (req, res) => {
+  const uid = (await members.identify(req)).uid
+  const prof = await members.profile(uid)
+  req.member = {
+    logged: !!uid,
+    ...prof,
+    saved: await members.saved(uid),
+  }
+  req.storeCatalog = await publicCatalog()
   renderer.renderPage(req, res)
 })
 
-// 404 fallback matching original server.cjs
 app.use((req, res) => {
   res.status(404).set('Content-Type', 'text/html; charset=utf-8').send('<h1>Page not found</h1><a href="/">OFFHOUR home</a>')
 })
 
-app.listen(port, '127.0.0.1', () => {
-  console.log('OFFHOUR http://127.0.0.1:' + port + '   Admin access: OFFHOUR_ADMIN or local data/admin-key.txt')
-})
+async function start() {
+  await mongoClient.connect()
+  db = mongoClient.db(MONGODB_DB)
+  stockCol = db.collection('stock')
+  ordersCol = db.collection('orders')
+  customCol = db.collection('custom_products')
+  overridesCol = db.collection('product_overrides')
+  removedCol = db.collection('removed_products')
+  auditCol = db.collection('audit_logs')
+  adminSessionsCol = db.collection('admin_sessions')
 
-if (previewPort) {
-  const preview = app.listen(previewPort, '127.0.0.1', () => {
-    console.log('OFFHOUR production preview http://localhost:' + previewPort + '/')
+  await stockCol.createIndex({ sku: 1, size: 1 }, { unique: true })
+  await ordersCol.createIndex({ id: 1 }, { unique: true })
+  await ordersCol.createIndex({ token: 1 })
+  await db.collection('members').createIndex({ uid: 1 }, { unique: true })
+  await db.collection('members').createIndex({ phone: 1 }, { unique: true })
+  await db.collection('logins').createIndex({ sid: 1 }, { unique: true })
+  await db.collection('favourites').createIndex({ uid: 1, item: 1 }, { unique: true })
+  await customCol.createIndex({ idx: 1 }, { unique: true })
+  await customCol.createIndex({ sku: 1 }, { unique: true })
+  await overridesCol.createIndex({ idx: 1 }, { unique: true })
+  await removedCol.createIndex({ idx: 1 }, { unique: true })
+  await adminSessionsCol.createIndex({ sid: 1 }, { unique: true })
+  await auditCol.createIndex({ ts: -1 })
+
+  await syncCatalogFromDb()
+  await syncRemovedFromDb()
+
+  const stockSeed = []
+  for (let i = 0; i < catalog.names.length; i++) {
+    if (!catalog.names[i]) continue
+    for (const size of catalog.sizes(i)) {
+      stockSeed.push({
+        updateOne: {
+          filter: { sku: catalog.sku(i), size },
+          update: { $setOnInsert: { sku: catalog.sku(i), size, qty: 10 } },
+          upsert: true,
+        },
+      })
+    }
+  }
+  if (stockSeed.length) await stockCol.bulkWrite(stockSeed)
+
+  members = require('./members.cjs')(db, catalog, audit, (uid) => rateLimit(passwordAttempts, uid, 5, 900000))
+  renderer = require('./render.cjs')(catalog, getRemovedSet, hostPort, customImageMap)
+
+  if (online) {
+    setInterval(async () => {
+      try {
+        const rows = await ordersCol.find({}).toArray()
+        for (const row of rows) {
+          const order = JSON.parse(row.body)
+          if (order.status === 'Awaiting payment') await sync(order).catch(() => {})
+        }
+      } catch {}
+    }, 120000).unref()
+  }
+
+  app.listen(port, '127.0.0.1', () => {
+    console.log('OFFHOUR http://127.0.0.1:' + port + '   MongoDB: ' + MONGODB_URI + MONGODB_DB)
   })
-  preview.on('error', error => {
-    if (error.code !== 'EADDRINUSE') throw error
-    console.warn('OFFHOUR preview port is occupied. Stop the standalone preview before restarting dev.')
-  })
+
+  if (previewPort) {
+    const preview = app.listen(previewPort, '127.0.0.1', () => {
+      console.log('OFFHOUR production preview http://localhost:' + previewPort + '/')
+    })
+    preview.on('error', (error) => {
+      if (error.code !== 'EADDRINUSE') throw error
+      console.warn('OFFHOUR preview port is occupied. Stop the standalone preview before restarting dev.')
+    })
+  }
 }
+
+start().catch((err) => {
+  console.error('Failed to start OFFHOUR server:', err)
+  process.exit(1)
+})

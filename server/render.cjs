@@ -9,7 +9,7 @@ const productUrl = name => '/?product=' + encodeURIComponent(name.toLowerCase().
 const categoryTypes = ['Shirts','T-shirts','Hoodies','Sweatshirts','Jackets','Jeans','Cargos','Trousers','Chinos','Joggers','Accessories']
 const productPhotos = ['terracotta-shirt','indigo-denim-overshirt','mustard-knit-polo','black-cargo-joggers','ivory-oxford-shirt','olive-utility-jacket','washed-grey-graphic-tee','navy-pleated-trousers','maroon-corduroy-shirt','sage-linen-hoodie']
 
-module.exports = (c, db, port, images) => {
+module.exports = (c, getRemovedSet, port, images) => {
   const base = process.env.PUBLIC_URL || (port === 5174 ? 'http://localhost:' : 'http://127.0.0.1:') + port
   const firstView = fs.readFileSync(fs.existsSync('dist/fit-check.html') ? 'dist/fit-check.html' : 'src/components/fit-check.html','utf8')
   const preview = `<div class="storeNotice">Free delivery across India <span>·</span> <a href="/#drop">Shop new arrivals</a></div>
@@ -19,7 +19,7 @@ module.exports = (c, db, port, images) => {
     address:{ '@type':'PostalAddress', addressLocality:'Chennai', addressCountry:'IN' } }
   const site = { '@type':'WebSite', '@id':base+'/#website', url:base+'/', name:'OFFHOUR', publisher:{'@id':org['@id']} }
   function inventory() {
-    const hidden = new Set(db.prepare('SELECT idx FROM removed_products').all().map(row => row.idx))
+    const hidden = getRemovedSet()
     const urls = c.names.map((name,i) => name && !hidden.has(i) ? productUrl(name) : null)
     const ids = [...urls.keys()].filter(i => urls[i])
     const categories = categoryTypes.filter(type => ids.some(i => c.types[i] === type))

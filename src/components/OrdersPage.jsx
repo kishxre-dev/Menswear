@@ -54,15 +54,20 @@ export default function OrdersPage({ member }) {
   const [error, setError] = useState('')
   const [savedNotice, setSavedNotice] = useState('')
 
-  const [address, setAddress] = useState(() =>
-    readProfileJSON('ohProfileAddress', member, { name: '', phone: member?.phone || '', address: '', city: '', state: '', pin: '' })
-  )
-  const [wallet, setWallet] = useState(() =>
-    ({ method: 'UPI', upi: readProfileJSON('ohWalletPrefs', member, {})?.upi || '' })
-  )
-  const [account, setAccount] = useState(() =>
-    readProfileJSON('ohAccountDetails', member, { name: '', email: '' })
-  )
+  const [address, setAddress] = useState(() => {
+    const dbAddrs = Array.isArray(member?.addresses) ? member.addresses : []
+    const dbActive = dbAddrs[member?.activeAddress || 0] || dbAddrs[0]
+    if (dbActive) return dbActive
+    return readProfileJSON('ohProfileAddress', member, { name: member?.name || '', phone: member?.phone || '', address: '', city: '', state: '', pin: '' })
+  })
+  const [wallet, setWallet] = useState(() => {
+    if (member?.wallet && typeof member.wallet === 'object') return member.wallet
+    return { method: 'UPI', upi: readProfileJSON('ohWalletPrefs', member, {})?.upi || '' }
+  })
+  const [account, setAccount] = useState(() => ({
+    name: member?.name || readProfileJSON('ohAccountDetails', member, { name: '' }).name || '',
+    email: member?.email || readProfileJSON('ohAccountDetails', member, { email: '' }).email || '',
+  }))
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [pwStatus, setPwStatus] = useState({ error: '', ok: '' })
   const [pwBusy, setPwBusy] = useState(false)
@@ -134,15 +139,39 @@ export default function OrdersPage({ member }) {
     location.reload()
   }
 
-  function saveSection(key, data, message) {
-    writeProfileJSON(key, member, data)
-    if (key === 'ohProfileAddress') {
-      const list = readProfileJSON('ohSavedAddresses', member, [])
-      const addrKey = (a) => [a.name, a.phone, a.address, a.city, a.state, a.pin].map((x) => String(x || '').trim()).join('|')
-      const next = [data, ...list.filter((x) => addrKey(x) !== addrKey(data))]
-      writeProfileJSON('ohSavedAddresses', member, next)
+  async function saveSection(key, data, message) {
+    setSavedNotice('')
+    setError('')
+    try {
+      if (key === 'ohProfileAddress') {
+        const currentList = Array.isArray(member?.addresses) && member.addresses.length
+          ? member.addresses
+          : readProfileJSON('ohSavedAddresses', member, [])
+        const addrKey = (a) => [a.name, a.phone, a.address, a.city, a.state, a.pin].map((x) => String(x || '').trim()).join('|')
+        const nextList = [data, ...currentList.filter((x) => addrKey(x) !== addrKey(data))]
+        const updated = await apiPost('profile', { addresses: nextList, activeAddress: 0 })
+        if (member) {
+          member.addresses = updated.addresses
+          member.activeAddress = updated.activeAddress
+        }
+        writeProfileJSON('ohSavedAddresses', member, nextList)
+        writeProfileJSON('ohProfileAddress', member, data)
+      } else if (key === 'ohWalletPrefs') {
+        const updated = await apiPost('profile', { wallet: data })
+        if (member) member.wallet = updated.wallet
+        writeProfileJSON('ohWalletPrefs', member, data)
+      } else if (key === 'ohAccountDetails') {
+        const updated = await apiPost('profile', { name: data.name, email: data.email })
+        if (member) {
+          member.name = updated.name
+          member.email = updated.email
+        }
+        writeProfileJSON('ohAccountDetails', member, data)
+      }
+      setSavedNotice(message)
+    } catch (err) {
+      setError(err.message)
     }
-    setSavedNotice(message)
   }
 
   return (
