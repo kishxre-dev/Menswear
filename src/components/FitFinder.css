@@ -1,0 +1,44 @@
+.fitFinder {
+  margin: 16px var(--frame) 56px;
+  padding: clamp(32px, 4vw, 72px) clamp(24px, 5vw, 96px);
+  display: grid;
+  grid-template-columns: 4fr 6fr;
+  gap: 5vw;
+  align-items: center;
+  background: #f5f5f3;
+  color: #111;
+}
+body section.fitFinder #finderTitle {
+  margin: 0;
+  font: 700 clamp(48px, 5.2vw, 96px)/1 var(--display) !important;
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+}
+.fitFinder p {margin: 14px 0 0; color: #555; font-size: 14px; line-height: 1.6}
+.ffStep {display: flex; justify-content: space-between; align-items: center; height: 32px}
+.ffStep span {font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #555}
+.fitFinder button {background: none; border: none; color: inherit; padding: 0; cursor: pointer; font-size: 14px; min-height: 44px}
+.ffStep button, .fitFinder .ffReset {text-decoration: underline; text-underline-offset: 4px; font-size: 13px}
+.fitFinder .ffReset {margin-top: 8px}
+body .fitFinder h3 {font-size: clamp(19px, 1.6vw, 27px); line-height: 1.3; margin: 8px 0 22px; text-transform: none; outline: none}
+.ffOptions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px}
+.ffOptions button {border: 1px solid #c9c9c6; min-height: 52px; padding: 6px; background: white}
+@media (hover:hover) {
+  .ffOptions button:hover {background: #111; color: white; border-color: #111}
+  .ffResult a:hover {text-decoration: underline}
+}
+.ffResult, .ffResult a {display: flex; align-items: center; gap: 12px; font-size: 14px}
+.ffResult {border-top: 1px solid #d7d7d4}
+.ffResult a {justify-content: space-between; flex: 1; padding: 12px 0; color: inherit}
+.ffResult small {display: block; font-size: 12px; color: #666; margin-top: 3px}
+.ffResult button {width: 44px; font-size: 22px}
+@media (max-width: 800px) {
+  .fitFinder {margin: 8px var(--frame) 32px; padding: 26px 16px; grid-template-columns: 1fr; gap: 20px}
+  body section.fitFinder #finderTitle {font-size: 40px !important}
+  .fitFinder p {margin-top: 8px; font-size: 13px}
+  .ffQuiz {border-top: 1px solid #ddd; padding-top: 12px}
+  .ffOptions {gap: 8px}
+  .ffOptions button, .ffResult a {font-size: 13px}
+  .ffResult {gap: 4px}
+}
+

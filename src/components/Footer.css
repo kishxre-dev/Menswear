@@ -1,0 +1,36 @@
+footer.ohFooter{background:#101010;color:#fafafa;padding:0 5vw;border-top:1px solid #292929;font:16px/1.35 Arial,sans-serif}
+.ohFootMain{display:grid;grid-template-columns:48% 1fr 1fr auto;gap:3vw;padding:clamp(40px,5vw,92px) 0}
+.ohMark{width:91%;align-self:center}
+.ohMark svg{display:block;width:100%}
+.ohMark text{font:normal 111px Anton,Impact,sans-serif;fill:white}
+.ohFootMain h3{color:#aaa;font:bold 12px Arial;letter-spacing:.14em;text-transform:uppercase;margin:0 0 16px}
+.ohFootMain>div :is(button,a){display:flex;width:fit-content;align-items:center;min-height:36px;font:inherit;color:inherit;cursor:pointer;padding:0}
+.ohFooter :is(a,button){transition:color .2s}
+.ohFooter :is(a,button):hover{color:#ff3858}
+.ohFooter .ohTop{width:48px;height:48px;border:1px solid #666;border-radius:50%;display:grid;place-items:center;font:26px Arial}
+.ohCredits{border-top:1px solid #383838;display:flex;justify-content:space-between;align-items:center;padding:23px 0;color:#aaa;font-size:13px}
+@media(max-width:720px){
+.ohFootMain{grid-template-columns:1fr 1fr;gap:32px 20px;position:relative;padding:30px 0 20px}
+.ohMark{grid-column:1/-1;width:calc(100% - 72px);max-width:340px}
+.ohFooter .ohTop{position:absolute;right:0;top:38px;width:44px;height:44px}
+.ohFootMain>div :is(button,a){min-height:44px;font-size:15px}
+.ohFootMain h3{margin-bottom:6px}
+.ohCredits{font-size:12px;flex-wrap:wrap;gap:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+@media(max-width:720px){.ohCredits{display:grid;grid-template-columns:1fr auto}.ohCredits>:nth-child(even){text-align:right}.ohCredits a{padding:9px 0}}
+@media(max-width:720px){
+footer.ohFooter{padding:0 16px}
+.ohFootMain{gap:20px 16px;padding:20px 0 17px}
+.ohMark{width:calc(100% - 64px)}
+.ohFooter .ohTop{top:24px}
+.ohFootMain>div :is(button,a){min-height:40px;font-size:14px}
+.ohCredits{grid-template-columns:1fr;gap:8px;padding:16px 0 20px}
+.ohCredits>:nth-child(even){text-align:left}
+.ohCredits a{padding:6px 0}
+#shoppingHelp.wrap{width:100%;max-width:none;margin:0;background:#101010;color:white;padding:25px 16px 32px;border-top:1px solid #383838}
+#shoppingHelp h2{font:400 24px/1.25 Anton,Impact,sans-serif;transform:none;text-align:left}
+#shoppingHelp details{padding:14px 0}
+#shoppingHelp summary{font-size:14px;line-height:1.45}
+#shoppingHelp summary:after{flex:none}
+#shoppingHelp p{font-size:14px}
+}

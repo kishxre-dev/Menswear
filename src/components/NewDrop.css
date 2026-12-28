@@ -1,0 +1,71 @@
+section.merchRow,section#drop.merchRow {
+  --edge:clamp(10px,.8vw,20px);
+  background:#fff;color:#111;scroll-margin-top:74px;
+  padding:clamp(26px,2.5vw,50px) var(--edge);
+}
+.merchHead {display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px}
+body .merchRow .merchHead h2 {
+  font:normal clamp(22px,1.6vw,32px)/1.12 Impact,"Arial Narrow",sans-serif!important;
+  text-transform:uppercase;letter-spacing:.015em;margin:0;
+}
+.merchHead a {font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.merchGrid {
+  --gap:clamp(10px,.85vw,20px);
+  display:grid;grid-auto-flow:column;gap:var(--gap);
+  grid-auto-columns:calc((100% - 5 * var(--gap)) / 6);
+  overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;
+}
+.merchGrid::-webkit-scrollbar{display:none}
+.merchGrid article {position:relative;min-width:0;scroll-snap-align:start;container-type:inline-size}
+.merchGrid a {display:block;color:#111;font-size:clamp(13px,.9vw,16px);line-height:1.38}
+.merchGrid a:focus-visible {outline-offset:-2px}
+/* Catalog flat-lay tiles are square. Keep both image layers in the same frame. */
+.merchPhoto {aspect-ratio:1;position:relative;overflow:hidden;background:#e8e7e6}
+.merchPhoto>div,.merchPhoto .photo {position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0}
+.merchPhoto>div {mix-blend-mode:multiply;transition:opacity .32s}
+.merchPhoto>div+div {opacity:0}
+.merchGrid small,.bestSave {position:absolute;background:#fffe;color:#111}
+.merchGrid small {top:10px;left:10px;font-size:11px;text-transform:uppercase;padding:6px 8px;line-height:1.2}
+.bestSave {right:6px;top:6px;border-radius:50%;display:grid;place-items:center;width:40px;height:40px}
+.bestSave svg {width:17px;fill:none;stroke:currentColor;stroke-width:1.7}
+.bestSave[aria-pressed=true] svg {fill:#ca1827;stroke:#ca1827}
+.merchGrid strong {display:block;text-transform:uppercase;font-weight:400;margin:12px 39px 4px 9px;overflow-wrap:break-word;min-height:2.76em}
+.merchPrice {padding:0 8px 6px 9px;display:flex;gap:7px;flex-wrap:wrap}
+.merchPrice s {font-size:.9em;color:#626262}
+.bestBuy {position:absolute;top:100cqw;right:0;width:36px;height:44px;font-size:22px;line-height:1;color:#111}
+.bestBuy span {font-weight:300}
+@media(hover:hover){
+  .merchGrid a:hover .merchPhoto>div:first-child{opacity:0}
+  .merchGrid a:hover .merchPhoto>div+div{opacity:1}
+  .bestBuy:hover,.bestSave:hover{color:#111;background:#f4f4f4}
+}
+@media(max-width:1100px){.merchGrid{grid-auto-columns:calc((100% - 3 * var(--gap))/4)}}
+@media(max-width:760px){.merchGrid{grid-auto-columns:calc((100% - 2 * var(--gap))/3)}}
+@media(max-width:560px){
+  .merchGrid{grid-auto-columns:calc((100% - var(--gap))/2)}
+  .merchHead{margin-bottom:12px}
+  .merchGrid strong{margin-left:3px;margin-right:31px;font-size:12px}
+  .merchPrice{padding-left:3px}
+  .merchGrid small{font-size:10px;left:6px;top:7px;padding:5px}
+  .bestSave{width:34px;height:34px;right:4px;top:4px}
+  .bestBuy{width:31px;height:40px}
+}
+@media(prefers-reduced-motion:reduce){.merchPhoto>div{transition:none}}
+
+
+
+.merchPhoto[data-ready="false"] > div {visibility:hidden}
+.merchPhoto[data-ready="false"]::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(105deg,#ecebea 25%,#f7f6f5 50%,#ecebea 75%);
+  background-size:220% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .merchPhoto[data-ready="false"]::after {animation:photoSkeleton 1.7s linear infinite}
+  .merchPhoto[data-ready="true"] .photo {animation:photoReveal .95s ease-out both}
+  .dropCard:nth-child(even) .merchPhoto[data-ready="true"] .photo {animation-delay:.08s}
+}
+@keyframes photoSkeleton {from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes photoReveal {from{opacity:0}to{opacity:1}}

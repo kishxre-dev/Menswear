@@ -1,0 +1,149 @@
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource/cormorant-garamond/latin-500.css';
+@font-face {
+  font-family: "Inter Store";
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --store-type: "Plus Jakarta Sans Variable", "Helvetica Neue", "Inter Store", Helvetica, Arial, sans-serif;
+}
+
+/* Include dialogs and the runway document. Keep campaign and SVG artwork intact. */
+body, body :where(*):not(svg, svg *, .campaignDeck h1, .campaignDeck h2) {
+  font-family: var(--store-type) !important;
+}
+
+body :is(h1,h2,h3,.title,.rw__title,.rw__panel-title):not(.campaignDeck *, .previewPoster *) {
+  font-weight: 500 !important;
+  font-style: normal !important;
+  transform: none !important;
+  letter-spacing: -.025em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+body :is(.minimalBrand,.dropInfo strong,button,summary,.ohFootMain h3) {
+  font-weight: 500 !important;
+}
+
+
+
+body .store h1 {font-size:clamp(28px,4vw,72px)}
+body .info h1 {font-size:clamp(26px,3vw,52px)}
+
+body .rw__intro .rw__title, body .rw__panel-title {font-family:var(--store-type)!important;font-weight:500!important}
+
+/* Keep offer copy visible even where the old notice hid its first label. */
+.notice.ohMarquee .ohMarqueeTrack a > span:first-child {display:inline;white-space:nowrap}
+
+@media (max-width: 760px) {
+  :root {
+    --mobile-heading: clamp(26px, 7.4vw, 32px);
+    --mobile-section: clamp(19px, 5.4vw, 23px);
+    -webkit-text-size-adjust:100%;
+    text-size-adjust:100%;
+  }
+  .minimalNav .minimalBrand span {font-size:10px;line-height:1.2}
+  .minimalNav .navStart button:first-child {font-size:12px}
+  body main.store.wrap .path {
+    font-size:12px;
+    line-height:1.5;
+    flex-wrap:wrap;
+    row-gap:4px;
+    overflow-wrap:break-word;
+  }
+  body .store .path a {font-size:inherit}
+  body .store .info h1.title, body .store.purchasePage h1,
+  body .lookIntro h1, #finder #findTitle, #bagDrawer #bagTitle,
+  body .memberScreen .memberCard h1, body .store.catalogue h1 {
+    font-size:var(--mobile-heading);
+    line-height:1.14;
+    overflow-wrap:break-word;
+    text-wrap:balance;
+  }
+  body .store.purchasePage h1.title {margin-bottom:22px}
+  body .store .info h1.title {margin:12px 0}
+  body .lookIntro span {font-size:14px;line-height:1.45}
+  body .store .catalogTop h1 {font-size:clamp(20px,5.8vw,25px)}
+  body .store .catalogTop span, body .store .catalogTop select,
+  body .store .sku, body .store .items small, body .store .items em,
+  body .purchasePage small, #bagDrawer .entry small, body .lookControls small {
+    font-size:12px;
+    line-height:1.4;
+  }
+  body .store.purchasePage h2, body .store .related .recTitle h2,
+  body #shoppingHelp h2, body .sheetTop #lookName {
+    font-size:var(--mobile-section);
+    line-height:1.23;
+  }
+  body .purchasePage .fields label {font-size:14px;line-height:1.4}
+  body .purchasePage input:not([type=checkbox],[type=radio]), #finder .query input {
+    font-size:16px;
+    min-width:0;
+  }
+  #finder .shortcuts button, #finder .findMeta {font-size:13px}
+  #finder .findGrid a, body .store .items .pack {line-height:1.4;overflow-wrap:break-word}
+  body .store .related .caption {line-height:1.35;flex-wrap:wrap}
+  body .store .related .recTitle {flex-wrap:wrap;gap:8px}
+  body .catalogue .items article > a {display:flex;flex-direction:column;height:100%;overflow-wrap:break-word}
+  body .catalogue .items article small {flex-grow:1}
+  body .catalogue .items .cardPrice {display:flex;gap:5px;flex-wrap:wrap;line-height:1.4}
+  body .ohFooter :is(a,p) {line-height:1.5}
+}
+
+
+
+/* Outfits: shared by the desktop runway document and mobile look sheet. */
+body runway-section .rw__intro .rw__title,
+body .outfit .fitHeading h3,
+body #lookMobile .lookIntro h1,
+body #lookPanel .sheetTop h2 {
+  font-family: "Barlow Condensed", sans-serif !important;
+  font-weight: 700 !important;
+  font-style: normal !important;
+  letter-spacing: .01em !important;
+  text-transform: uppercase;
+}
+body :is(.outfit, #lookPanel) .fitPic strong,
+body #lookMobile .lookControls strong {
+  font-size: 16px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+body :is(.outfit, #lookPanel) .fitSize {font-weight: 500}
+body .outfit .fitHeading small,
+body #lookMobile .lookControls small {letter-spacing: .12em}
+body :is(.outfit, #lookPanel) :is(.fitOptions button, .fitAdd) {
+  border-radius: 0;
+  background: white;
+  color: #111;
+  border-color: #ddd;
+  font-size: 13px;
+}
+body :is(.outfit, #lookPanel) .fitAdd {
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  border-color: #111;
+  font-weight: 600 !important;
+}
+body :is(.outfit, #lookPanel) .fitFoot .fitAdd,
+body :is(.outfit, #lookPanel) .fitOptions button[aria-pressed=true],
+body :is(.outfit, #lookPanel) :is(.fitAdd, .fitOptions button):enabled:hover {
+  background: #111;
+  color: white;
+  border-color: #111;
+}
+body :is(.outfit, #lookPanel) .fitFoot .fitAdd:enabled:hover {background: #303030}
+body #lookMobile .lookControls button,
+body #lookPanel .sheetTop button,
+body #closeLook {
+  background: #f5f5f5;
+  color: #111;
+  border-color: transparent;
+  border-radius: 50%;
+}

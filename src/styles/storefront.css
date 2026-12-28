@@ -1,0 +1,311 @@
+/* Shared storefront surfaces */
+body:has(header.minimalNav) {
+  --gutter:clamp(16px,4vw,84px);
+  --rule:#e6e6e4;
+  --paper:#f6f6f5;
+  background:white;
+  color:#141414;
+}
+.notice.ohMarquee {background:#151515;border:0;height:32px}
+.ohMarquee .ohMarqueeTrack a {font-weight:500;letter-spacing:.06em;font-size:11px}
+header.siteHeader.minimalNav,header.siteHeader.minimalNav.isHome:not(.isScrolled) {
+  color:#111;background:#fff!important;text-shadow:none;margin-bottom:0;
+  border-bottom:1px solid var(--rule);box-shadow:none;
+}
+header.minimalNav .minimalBrand,footer.ohFooter .ohMark {
+  font-weight:850!important;letter-spacing:-.055em;line-height:1;
+}
+.minimalNav .minimalBrand span {letter-spacing:.26em;font-size:9px;font-weight:500}
+.minimalNav .navStart .shopDirect {font-size:14px;font-weight:500}
+.minimalNav .navEnd sup {background:#181818}
+.minimalNav .navEnd svg,.minimalNav .navStart svg {stroke-width:1.55}
+.minimalNav .navStart a:hover {text-decoration:underline;text-underline-offset:5px;color:#111}
+@media(max-width:900px){.minimalNav .navStart a.shopDirect{display:none}}
+@media(max-width:600px){.minimalNav .minimalBrand{font-size:20px}.notice.ohMarquee{height:29px}}
+
+/* Retain the original interactive collage and campaign photography. */
+.campaignDeck {background:var(--paper);height:clamp(480px,45vw,84svh)}
+#fitCheck.hero.mix {background:linear-gradient(110deg,#f1f1ef,#fafaf9 52%,#eeefed);color:#111}
+#fitCheck h1 {inset:6% 10% auto;height:30%}
+#fitCheck #wear {top:15%;height:81%;filter:drop-shadow(0 8px 9px #0002)}
+#fitCheck .garment {filter:drop-shadow(0 5px 5px #0002)}
+@media(max-width:850px){
+  .campaignDeck {height:clamp(420px,107vw,640px)}
+  #fitCheck h1 {inset:6% 4% auto;height:21%}
+  #fitCheck #wear {top:55%;height:78%;translate:-54% -50%}
+  #fitCheck .garment {top:30%}
+  #fitCheck .garment:is(.chinos,.jeans){top:61%}
+}
+
+/* Search, account, footer and help */
+dialog#finder,.memberScreen,footer.ohFooter,body #shoppingHelp.wrap {
+  background:#fff;color:#141414;border-color:var(--rule);
+}
+#finder .query {background:var(--paper);border:1px solid var(--rule);border-radius:4px}
+#finder .query:focus-within {border-color:#222}
+#finder :is(input,.dismiss,.reset,.findMeta b) {color:#111}
+#finder svg {stroke:currentColor}
+#finder input::placeholder,#finder :is(s,small),.ohFootMain h3,.ohCredits,body #shoppingHelp p {color:#626262}
+#finder .shortcuts button,#finder .dismiss,.ohCredits,.ohFooter .ohTop,body #shoppingHelp details {border-color:#ddd}
+#finder .shortcuts button:is(:hover,[aria-pressed=true]) {background:#111;color:white}
+footer.ohFooter {font-size:14px;padding-inline:var(--gutter)}
+footer.ohFooter .ohMark {font-size:min(7vw,135px);color:#111}
+body #shoppingHelp.wrap {border-top:1px solid var(--rule);padding-inline:var(--gutter);width:100%;max-width:none}
+body #shoppingHelp summary:after {color:inherit}
+@media(max-width:720px){footer.ohFooter .ohMark{font-size:10vw;min-height:48px}}
+
+/* Full-bleed campaign links with a compact slide selector. */
+.campaignDeck a.lookPoster {cursor:pointer;user-select:none}
+.campaignDeck .lookPoster:after {display:none}
+.campaignDeck a.lookPoster:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+.campaignTabs {
+  position:absolute;bottom:0;left:50%;translate:-50% 0;z-index:6;
+  display:flex;mix-blend-mode:difference;
+}
+.campaignTabs button {width:48px;height:40px;display:grid;place-items:center}
+.campaignTabs button:before {content:'';width:90%;height:2px;background:white;opacity:.38;transition:opacity .3s}
+.campaignTabs button:is([aria-pressed=true],:hover):before {opacity:1}
+.campaignTabs button:focus-visible {outline:1px solid white;outline-offset:-6px}
+@media(max-width:760px){
+  .campaignTabs button {width:40px;height:32px}
+  #fitCheck #wear {top:53%;height:76%}
+}
+@media(max-width:760px){
+  .campaignDeck .nightEdit .posterStage {width:100%;height:100%}
+  .campaignDeck .nightEdit .posterWord {top:10%;height:30%}
+  .campaignDeck .nightEdit .posterImg {height:min(76%,77vw)}
+}
+
+/* Storefront framing */
+body:has(header.minimalNav) {--frame:clamp(20px,3.33vw,86px)}
+.storeNotice,.storeLine {display:flex;align-items:center;justify-content:center;gap:10px}
+.storeNotice {background:#101010;color:#fff;height:36px;font-size:11px;font-weight:650;letter-spacing:.055em;text-transform:uppercase}
+.storeNotice a {text-decoration:underline;text-underline-offset:3px;color:white}
+header.siteHeader.minimalNav .headerInner {padding-inline:var(--frame)}
+header.siteHeader.minimalNav .minimalBrand {font-size:22px;letter-spacing:-.035em}
+header.minimalNav .navStart {gap:clamp(12px,1.48vw,30px)}
+header.minimalNav .navStart .shopDirect {font-size:13px;white-space:nowrap}
+.minimalNav .saleLink {color:#c82b20}
+header.minimalNav sup {background:#161616;font-size:10px;min-width:16px;height:16px;top:2px}
+header.minimalNav .navEnd {gap:22px}
+header.minimalNav .navEnd svg {width:19px;height:19px}
+@media(min-width:901px){
+  header.minimalNav .navStart [aria-label=Wishlist]{display:none}
+  header.minimalNav .navEnd [aria-label=Wishlist]{order:1}
+  header.minimalNav .navEnd [aria-label=Bag]{order:2}
+}
+@media(min-width:901px) and (max-width:1120px){
+  header.minimalNav .navStart .shopDirect[href*="Shirts"],header.minimalNav .navStart .shopDirect[href*="Pants"]{display:none}
+}
+.campaignDeck {margin-inline:var(--frame);height:auto;aspect-ratio:1.78;border-radius:3px}
+.campaignDeck .campaignTabs {mix-blend-mode:normal}
+.campaignDeck .campaignTabs button {width:32px;min-height:32px}
+.campaignDeck .campaignTabs button:before {width:7px;height:7px;border-radius:50%;background:white;opacity:.55;box-shadow:0 0 0 1px #0002}
+.campaignDeck .campaignTabs button[aria-pressed=true]:before {background:#111;box-shadow:0 0 0 1px white;opacity:1}
+.storeLine {font-size:12px;height:48px;border-bottom:1px solid #eee}
+.storeLine a {font-weight:600}
+.storeLine span:before {content:'·';margin-right:10px}
+section.merchRow,section#drop.merchRow {padding:24px var(--frame)}
+section.categoryRail.merchRow {padding-top:32px}
+#categoryTitle {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.categoryTrack a>span {text-align:center;text-transform:none;font-weight:500;margin:10px 0 0;font-size:14px}
+.merchRow .merchGrid {--gap:6px}
+.merchRow .merchHead {margin-bottom:12px}
+.merchRow .merchGrid strong {font-size:12px;line-height:1.45}
+.merchRow .merchGrid small {font-size:10px}
+.merchRow .merchGrid .bestSave {width:34px;height:34px}
+@media(max-width:900px){
+  header.siteHeader.minimalNav .headerInner {padding-inline:15px}
+  header.minimalNav .navEnd [aria-label=Wishlist],header.minimalNav .navEnd [aria-label="My orders"] {display:none}
+  header.minimalNav .navEnd,header.minimalNav .navStart {gap:15px}
+  header.siteHeader.minimalNav {height:58px}
+  .campaignDeck {margin:0;aspect-ratio:1.35}
+}
+@media(max-width:600px){
+  .storeNotice {height:35px;font-size:10px;gap:6px}
+  .campaignDeck {aspect-ratio:4/5}
+  .storeLine {font-size:11px;gap:6px}
+  .storeLine span:before {margin-right:6px}
+
+  .merchRow .merchHead {margin-right:var(--frame)}
+  .homeEdit .merchHead {margin-right:0}
+  .categoryTrack,.merchRow .merchGrid {padding-right:var(--frame);scroll-padding-right:var(--frame)}
+  .categoryTrack {grid-auto-columns:22%;gap:7px}
+  .categoryTrack a>span {font-size:clamp(9px,2.8vw,11px)}
+  .merchRow .merchGrid {grid-auto-columns:47%;--gap:4px}
+  .merchRow .merchGrid strong {margin-left:6px;font-size:11px}
+  .merchRow .merchPrice {padding-left:6px}
+}
+
+
+/* Storefront frame and type */
+body:has(header.minimalNav) {
+  --frame:clamp(20px, 2vw, 48px);
+  --card-size:clamp(12px,1vw,13px);
+  --display:"Barlow Condensed",sans-serif;
+  color:#111;
+}
+body .storeNotice {height:32px;font-size:11px;font-weight:500;letter-spacing:.08em;background:#0a0a0a}
+body header.siteHeader.minimalNav {height:56px}
+body header.siteHeader.minimalNav .headerInner {max-width:none;margin:auto;padding-inline:var(--frame)}
+body header.siteHeader.minimalNav .minimalBrand {font-size:21px;letter-spacing:-.045em}
+body header.siteHeader.minimalNav .navEnd svg {width:18px;height:18px;stroke-width:1.75}
+body header.siteHeader.minimalNav .navEnd {gap:16px}
+header.minimalNav .desktopLinks {font-size:14px;font-weight:500;gap:clamp(12px,1.6vw,24px)}
+body .campaignDeck {height:620px;aspect-ratio:auto;margin-inline:var(--frame);border-radius:0}
+body section.merchRow,body section#drop.merchRow,body .pdp section.merchRow {
+  padding:32px var(--frame);
+}
+body .merchRow .merchHead {margin:0 0 16px}
+body .merchRow .merchHead h2,body .store.pdp .spread h2,body .catalogue .catalogTop h1,body #shoppingHelp h2 {
+  font:700 24px/1.15 var(--display)!important;
+  letter-spacing:.01em;text-transform:uppercase;
+}
+.merchHead a {font-size:13px}
+body .categoryTrack,body .merchRow .merchGrid {
+  display:grid;grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));
+  padding:0;gap:28px 16px;
+}
+body .categoryTrack {grid-template-columns:repeat(8,minmax(0,1fr));gap:16px}
+body .categoryTrack a>div {border:1px solid #ececec;background:#f2f2f2}
+body .categoryTrack a>span {font-size:13px;margin-top:9px;display:block;text-align:center}
+body .merchRow .merchPhoto {aspect-ratio:4/5;background:#f2f2f2}
+.merchRow .merchPhoto .photo:is(.flat,.streetwear) {height:auto;aspect-ratio:1;margin:auto}
+.merchRow .merchPhoto .photo:is(.p0,.p1,.p2) {background-size:251.25% 201%}
+.merchRow .merchPhoto .photo.p0 {background-position:8% 0}
+.merchRow .merchPhoto .photo.p2 {background-position:10% 100%}
+.merchRow .merchPhoto>div {mix-blend-mode:normal}
+body .merchRow .merchGrid strong {margin:10px 28px 4px 0;font-size:var(--card-size);line-height:1.35;letter-spacing:.02em;font-weight:500}
+body .merchRow .merchPrice {padding:0;font-size:var(--card-size);font-variant-numeric:tabular-nums}
+body .merchRow .bestBuy {top:calc(125cqw + 3px);height:28px;width:28px;font-size:18px}
+body .merchRow .merchGrid .bestSave {width:32px;height:32px;right:8px;top:8px}
+.merchRow .bestSave svg {width:14px}
+body .merchRow .merchGrid small {font-size:9px;left:8px;top:8px;padding:5px 7px}
+body main.store.catalogue {width:100%;max-width:none;padding:32px var(--frame);margin:auto}
+body .catalogue .items {gap:32px 16px;font-size:var(--card-size)}
+body .catalogue .items article small {font-size:12px}
+body .catalogue .items .pack {margin-bottom:10px}
+body .catalogue .items .cardMeta {display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+body .catalogue .items .cardInfo {min-width:0;flex:1}
+body .catalogue .items .cardTitle {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;font-weight:500;line-height:1.35;letter-spacing:.02em;text-transform:uppercase;color:#111}
+body .catalogue .items .cardTitle:hover {text-decoration:underline;text-underline-offset:3px}
+body .catalogue .items .cardPrice {display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums}
+body .catalogue .items .cardPrice strong {font-weight:500;color:#333}
+body .catalogue .items .cardPrice strong.sale {font-weight:600;color:#b91c1c}
+body .catalogue .items .cardPrice s {color:#888}
+body .catalogue .items button.cardAdd {position:static;flex-shrink:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:0;background:transparent;color:#111;-webkit-text-stroke:0;font-size:20px;font-weight:400;line-height:1;box-shadow:none}
+body .catalogue .items button.cardAdd:hover {background:#f2f2f2}
+body .catalogue .shopPromoBanner {grid-column:1/-1;display:grid;grid-template-columns:148px minmax(0,1fr);background:#141414;color:#fff;overflow:hidden;margin-block:4px}
+body .catalogue .shopPromoMedia {background:#e1dfdd;overflow:hidden}
+body .catalogue .shopPromoMedia img {display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+body .catalogue .shopPromoBody {display:flex;flex-direction:column;justify-content:center;padding:24px 32px}
+body .catalogue .shopPromoEyebrow {margin:0;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#a3a3a3}
+body .catalogue .shopPromoBody h2 {margin:4px 0 0;font:700 clamp(26px,3vw,32px)/1 var(--display)!important;text-transform:uppercase;color:#fff}
+body .catalogue .shopPromoSub {margin:6px 0 0;font-size:13px;color:#d4d4d4}
+body .catalogue .shopPromoBody a {margin-top:12px;width:fit-content;font-size:12px;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:4px}
+body .catalogue .shopPromoBody a:hover {color:#d4d4d4}
+body .store.pdp .detail,body .store.pdp .path {margin-inline:var(--frame)}
+body .store.pdp .info h1.title {font:700 38px/1.02 var(--display)!important;letter-spacing:.01em}
+.pdp .photoGrid {gap:12px}
+#root {min-height:100dvh;display:flex;flex-direction:column}
+.deliverCard {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;margin-bottom:24px;border:1px solid #e6e6e4;background:#fafaf9}
+.deliverInfo small {display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#626262;margin-bottom:6px}
+.deliverInfo strong {display:block;font-size:15px;font-weight:600;color:#111}
+.deliverInfo p {margin:6px 0 4px;font-size:13px;line-height:1.5;color:#333}
+.deliverInfo span {font-size:13px;color:#555}
+.deliverChange {padding:8px 14px;border:1px solid #d4d4d1;background:#fff;color:#111;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
+.deliverChange:hover {border-color:#111}
+.checkoutItems {margin-bottom:24px}
+.addrDrawer {margin:0 0 0 auto;height:100dvh;max-height:none;width:min(420px,100vw);border:0;border-left:1px solid #e6e6e4;padding:24px;background:#fff;color:#111;display:flex;flex-direction:column;gap:16px}
+.addrDrawer:not([open]) {display:none}
+.addrDrawer::backdrop {background:rgba(0,0,0,.45)}
+.addrHead {display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #e6e6e4}
+.addrHead h2 {margin:0;font-size:18px;font-weight:600}
+.addrClose {background:none;border:0;font-size:18px;cursor:pointer;padding:4px 8px;color:#111}
+.addrSub {display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#444}
+.addrNewBtn {background:none;border:0;color:#111;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+.addrList {display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1}
+.addrOption {text-align:left;padding:14px;border:1px solid #e6e6e4;background:#fff;cursor:pointer;width:100%}
+.addrOption:hover,.addrOption.isSelected {border-color:#111;background:#fafaf9}
+.addrOption strong {display:flex;align-items:center;gap:8px;font-size:14px;color:#111}
+.addrBadge {font-style:normal;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;padding:2px 6px;background:#111;color:#fff}
+.addrOption p {margin:6px 0 4px;font-size:13px;color:#444;line-height:1.45}
+.addrOption small {font-size:12px;color:#626262}
+.addrEmpty {font-size:13px;color:#626262}
+.addrForm {display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.addrForm label {display:flex;flex-direction:column;gap:5px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#626262}
+.addrForm input {height:40px;padding:0 12px;border:1px solid #dcdcd9;background:#fff;color:#111;font-size:14px}
+.addrForm input:focus {outline:none;border-color:#111}
+.addrFormActions {display:flex;align-items:center;gap:12px;margin-top:6px}
+.addrBackBtn {padding:11px 16px;border:1px solid #d4d4d1;background:#fff;color:#111;font-size:13px;cursor:pointer}
+.checkoutStepper {display:flex;align-items:center;justify-content:center;gap:0;max-width:460px;margin:0 auto 28px;padding:12px 0;border-bottom:1px solid #e6e6e4}
+.stepNode {display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0 6px;color:#888;cursor:pointer}
+.stepNode:disabled {cursor:default}
+.stepDot {width:24px;height:24px;border-radius:50%;border:1px solid #cfcfcc;display:grid;place-items:center;font-size:12px;font-weight:600;background:#fff;color:#888}
+.stepLabel {font-size:12px;white-space:nowrap}
+.stepNode.isDone .stepDot {border-color:#111;color:#111}
+.stepNode.isActive .stepDot {border-color:#111;background:#111;color:#fff}
+.stepNode.isActive .stepLabel {color:#111;font-weight:600}
+.stepLine {flex:1;height:1px;background:#dcdcd9;margin:0 8px 18px}
+.stepLine.isDone {background:#111}
+.stepHint {font-size:13px;color:#626262;padding:8px 0}
+.stepBackLink {margin-top:16px;background:none;border:0;padding:0;color:#111;font-size:13px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+body footer.ohFooter {margin-top:auto;padding-inline:var(--frame);background:#0a0a0a;color:#bbb;font-size:13px}
+body footer.ohFooter .ohMark {font-size:23px;color:white;align-self:start}
+body footer.ohFooter .ohFootMain {grid-template-columns:1.6fr repeat(4,1fr);gap:32px;padding:56px 0}
+body footer.ohFooter .ohFootMain h3 {font:700 15px/1.2 var(--display)!important;color:white;letter-spacing:.06em}
+body footer.ohFooter .ohCredits {border-color:#333;color:#aaa;font-size:12px}
+body footer.ohFooter :is(button,a):hover {color:white}
+@media(min-width:1024px){
+  body .store.pdp .detail {grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:48px}
+  body .catalogue .browse {grid-template-columns:248px minmax(0,1fr);gap:40px}
+  body .catalogue .items {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:1023px){
+  body .campaignDeck {height:540px}
+  body .categoryTrack {grid-template-columns:repeat(4,minmax(0,1fr))}
+  body .merchRow .merchGrid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  body footer.ohFooter .ohFootMain {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body footer.ohFooter .ohMark {grid-column:1/-1}
+}
+@media(max-width:639px){
+  body:has(header.minimalNav) {--frame:16px}
+  body header.siteHeader.minimalNav .headerInner {padding-inline:16px}
+  body .campaignDeck {height:440px;margin:0}
+  body .storeNotice {font-size:9px;letter-spacing:.045em}
+  body .categoryTrack {gap:12px}
+  body .categoryTrack a>span {font-size:clamp(11px,3vw,12px)}
+  body section.merchRow,body section#drop.merchRow,body .pdp section.merchRow,body main.store.catalogue {padding:24px 16px}
+  body .merchRow .merchGrid {grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}
+  body .store.pdp .info h1.title {font-size:32px!important}
+  body .catalogue .shopPromoBanner {grid-template-columns:1fr}
+  body .catalogue .shopPromoMedia {aspect-ratio:4/3}
+  body .catalogue .shopPromoBody {padding:20px 24px}
+  body footer.ohFooter .ohFootMain {padding:42px 0;gap:24px 14px}
+}
+
+/* Keep the white studio shots distinct from the page without tinting dark fabrics. */
+#bestsellers .merchPhoto {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 38%, #eeedec, #d9d7d6);
+}
+#bestsellers .merchPhoto > div:first-child { mix-blend-mode: darken }
+
+
+
+
+
+body .merchRow .merchPrice s {color:#626262}
+.merchPhoto > div + div {display:none}
+@media (hover:hover) { .merchGrid a:hover .merchPhoto > div + div {display:block} }
+
+
+#find-your-fit {scroll-margin-top:80px}
+
+/* Reserve space while route code or order data is arriving. */
+#root > .routePending,
+#root > main.purchasePage:has(#bodyArea:empty) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.sizePick input:disabled + span {opacity:.5;cursor:default}

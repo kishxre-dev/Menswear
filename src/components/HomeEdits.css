@@ -1,0 +1,10 @@
+.occasionGrid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(10px,.85vw,20px);
+}
+.occasionGrid img { display:block; width:100%; height:auto; aspect-ratio:4/5; object-fit:contain }
+@media(max-width:760px){
+  .occasionGrid {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}
+}
+

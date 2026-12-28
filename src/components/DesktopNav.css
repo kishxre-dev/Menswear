@@ -1,0 +1,43 @@
+.desktopLinks {display:none}
+@media(min-width:901px){
+  header.siteHeader.minimalNav .navStart {display:none}
+  header.siteHeader.minimalNav {height:clamp(64px,4.1vw,76px)}
+  header.siteHeader.minimalNav .minimalBrand {font-size:clamp(21px,1.35vw,26px)}
+  header.siteHeader.minimalNav .navEnd {gap:clamp(20px,1.9vw,38px)}
+  header.siteHeader.minimalNav .navEnd svg {width:22px;height:22px}
+  header.siteHeader.minimalNav [aria-label="Bag"] svg {width:25px;height:25px}
+  .desktopLinks {
+    display:flex;align-items:center;gap:clamp(12px,1.8vw,36px);
+    height:100%;font-size:clamp(13px, .91vw,18px);white-space:nowrap;
+  }
+  .desktopLinks>a,.clothingMenu,.clothingMenu>a {
+    display:flex;align-items:center;height:100%;font:inherit;
+  }
+  .desktopLinks>a,.clothingMenu>a {border-bottom:2px solid transparent;padding-top:2px}
+  .desktopLinks>a:hover,.clothingMenu>a[aria-expanded=true] {border-color:currentColor}
+  .desktopLinks :is(button,a):hover {color:#111}
+  .desktopLinks .saleLink,.desktopLinks .saleLink:hover {color:#dc200e}
+  .navPanel:not([hidden]){
+    position:absolute;top:100%;inset-inline:0;background:white;color:#171717;
+    display:grid;grid-template-columns:1fr 1.35fr 1.35fr 30%;white-space:normal;gap:1.5vw;
+    padding:clamp(28px,2.4vw,48px) 5.8vw;align-items:start;
+    border-block:1px solid #e6e6e6;box-shadow:0 16px 25px #00000009;
+    font-size:clamp(15px,1vw,20px);max-height:calc(100dvh - 130px);overflow:auto;
+  }
+  .navPanel strong {display:block;text-transform:uppercase;color:#717171;font-size:.74em;letter-spacing:.15em;height:1.7rem}
+  .navPanel .browseAll {margin-top:1.7rem;font-weight:600;font-size:.94em}
+  .navPanel div a,.browseAll {display:block;width:fit-content;line-height:2.15}
+  .navPanel a:not(.navCampaign):hover {text-decoration:underline;text-underline-offset:4px}
+  .navCampaign {position:relative;display:block;color:white;overflow:hidden}
+  .navCampaign img {display:block;width:100%;aspect-ratio:1.6;object-fit:cover;object-position:right top}
+  .navPanel .navCampaign span {
+    position:absolute;bottom:0;left:0;width:100%;padding:15% 5% 5%;
+    background:linear-gradient(transparent,#000b);color:white;text-transform:uppercase;
+    font:normal clamp(19px,1.8vw,36px)/1 Impact,sans-serif!important;
+  }
+}
+
+.navCampaign img.nav-set5 {width:200%;max-width:none;aspect-ratio:1;object-position:bottom right;position:absolute;bottom:-26%;right:0}
+.navCampaign:has(.nav-set5) {aspect-ratio:1.6}
+.navCampaign img.nav-moss-shirt-model {object-position:center 4%}
+

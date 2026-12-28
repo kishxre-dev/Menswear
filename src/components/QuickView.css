@@ -1,0 +1,55 @@
+dialog#drawer:has(.qMedia){width:min(840px,94vw);max-height:94dvh;padding:0;border-radius:12px;background:white;overscroll-behavior:contain}
+dialog#drawer:has(.qMedia)::backdrop{background:#08080899;backdrop-filter:blur(5px)}
+dialog#drawer:has(.qMedia) .row{position:absolute;right:12px;top:12px;border:0;padding:0;z-index:3}
+dialog#drawer:has(.qMedia) .row button{background:#f4f4f4;color:#111;width:38px;height:38px}
+#drawer:has(.qMedia) #heading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.fitQuick .fitItem{display:grid;grid-template-columns:47% 53%}
+.qMedia{position:relative;background:#efeeec;min-height:480px}
+.qShot{position:absolute;inset:0;overflow:hidden}
+#drawer .fitQuick .qMedia .photo{width:100%;height:100%;border-radius:0;background-blend-mode:normal;aspect-ratio:auto}
+.qSwitch{position:absolute;bottom:18px;left:50%;translate:-50%;display:flex;background:white;border-radius:40px;padding:4px;box-shadow:0 2px 18px #0002}
+.qSwitch button{white-space:nowrap;border-radius:30px;padding:10px 16px;font:600 12px Arial;color:#333}
+.qSwitch [aria-pressed=true]{background:#151515;color:white}
+.qBody{padding:54px 34px 32px;align-self:center;min-width:0}
+.qBody small{letter-spacing:.12em;font:bold 11px Arial;text-transform:uppercase;color:#666}
+#drawer .qBody h2{margin:12px 0 16px;font:400 clamp(34px,3.4vw,52px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.02em;transform:none}
+.qPrice{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qPrice b{font-size:20px}
+.qPrice s,.qSpecs{color:#666}
+.qPrice mark{background:#ffe9ed;color:#bc0027;font:bold 12px Arial;padding:5px 8px}
+.qSpecs{padding:14px 0 22px;border-bottom:1px solid #ddd}
+.qBody .fitSize{margin:22px 0 10px}
+.qBody .fitOptions{margin:0;flex-wrap:wrap}
+.qBody .fitOptions button{min-height:44px;min-width:38px}
+.qBody .fitAdd{display:flex;justify-content:space-between;padding:17px 20px;background:#121212}
+.qBody .fitAdd:hover{background:#da0030}
+.qBody a{display:block;text-align:center;margin-top:20px}
+@media(max-width:700px){
+dialog#drawer:has(.qMedia){max-height:95dvh;width:min(94vw,440px)}
+.fitQuick .fitItem{display:block}
+.qMedia{min-height:0;height:clamp(175px,37dvh,350px)}
+.qBody{padding:18px 20px 22px}
+#drawer .qBody h2{font-size:30px;margin:7px 0 10px}
+.qSpecs{padding:9px 0 12px}
+.qBody .fitSize,.qBody .fitAdd,.qBody a{margin-top:13px}
+.qSwitch{bottom:10px}
+.qSwitch button{padding:8px 13px}
+}
+#drawer .qBody h2{display:block}
+/* Each outfit photo occupies one square tile in a larger image sheet. */
+.qShot{container-type:size;display:block;background:#f3f2ef}
+.qShot[hidden]{display:none}
+#drawer .fitQuick .qShot .photo{
+  width:max(100cqw,100cqh);
+  height:max(100cqw,100cqh);
+  position:absolute;inset:0;left:min(0px,50cqw - 50cqh);translate:none!important;transition:none!important;
+  max-width:none;max-height:none;transform:none;
+}
+#drawer .fitQuick .qShot .photo.flat{
+  width:min(100cqw,100cqh);height:min(100cqw,100cqh);
+  top:max(0px,50cqh - 50cqw);left:max(0px,50cqw - 50cqh);
+}
+@media(max-width:700px){
+  .qMedia{height:min(94vw,43dvh,440px)}
+}
+

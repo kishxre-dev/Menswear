@@ -1,0 +1,255 @@
+.ohPay{color:#151515;font-size:15px;line-height:1.55}
+.ohPay button,.ohPay a{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.ohPay button:hover,.ohPay a:hover{text-decoration:underline}
+.ohPay h2{font-family:inherit;font-size:20px;font-weight:400;letter-spacing:0;text-transform:none;margin:0}
+.ohTop,.ohTop>div,.ohLine,.ohBottom,.ohPay section label{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ohTop{padding:22px 3%;border-bottom:1px solid #eee;font-size:14px;display:grid;justify-content:center}
+.ohTop button,.ohPay small,.ohBottom,.ohConfirmation p{color:#666}
+.ohColumns,.ohBottom{width:min(100%,1156px);margin:auto}
+.ohColumns{display:grid;grid-template-columns:55% 45%;margin:clamp(40px,6vh,80px) auto 80px}
+.ohColumns section{padding-right:12%;border-right:1px solid #e5e5e5}
+.ohColumns aside{padding-left:15%;min-width:0}
+.ohPay address{font-style:normal;color:#666;line-height:1.65;margin:28px 0 40px;padding-bottom:36px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}
+.ohPay strong{font-weight:500;color:#111}
+.ohPay address strong{font-size:16px;line-height:2}
+.ohPay .ohLink,.ohConfirmation a,.ohBottom a{text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.ohPay section label{margin:30px 0 48px;padding:12px 6px 20px;border-bottom:1px solid #ddd}
+.ohPay section input{width:20px;height:20px;accent-color:#111}
+.ohPay em{margin-left:auto;font:bold italic 18px Arial;color:#555;border:1px solid #ddd;padding:1px 6px;border-radius:5px}
+.ohPay small{display:block;font-size:13px;margin-top:5px}
+.ohPay .ohBlack{display:block;width:100%;background:#111;color:white;font-size:16px;font-weight:500;padding:15px;margin:24px auto}
+.ohPay .ohBlack:hover{background:#333;color:white;text-decoration:none}
+.ohPay section .ohBlack{max-width:266px;margin-left:0}
+.ohItem{display:grid;grid-template-columns:20% 1fr auto;align-items:center;gap:16px;margin:26px 0;overflow-wrap:anywhere}
+.ohItem .photo{width:100%;aspect-ratio:4/5;height:auto}
+.ohBill{border-block:1px solid #ddd;padding:14px 0;margin:24px 0 16px;color:#666}
+.ohBill .ohLine{padding:7px 0}
+.ohBill span{color:#111}
+.ohBill div:nth-child(2) span{color:#40714c}
+.ohColumns aside>.ohLine{font-size:18px;margin-bottom:45px}
+.ohLine strong{font-size:25px}
+.ohBottom{justify-content:flex-end;padding-bottom:22px;font-size:13px}
+.ohPay dialog.ohConfirmation{position:fixed;inset:0;margin:auto;background:white;color:#111;width:min(92vw,390px);height:fit-content;max-height:92dvh;padding:30px;border:0;border-radius:7px;text-align:center;box-shadow:0 18px 45px #0002;overflow:auto;font-size:14px}
+.ohPay .ohConfirmation::backdrop{background:#1113;backdrop-filter:blur(2px)}
+.ohPay .ohClose{position:absolute;right:18px;top:12px;font-size:24px;color:#555;width:34px}
+.ohConfirmation .ohLink{margin-top:24px}
+.ohConfirmation p{margin:14px 0 28px}
+.ohConfirmation .ohLine{border-top:1px solid #eee;padding:16px 0}
+.ohConfirmation .ohLine strong{font-size:16px}
+@media(max-width:760px){
+ .ohTop{padding:15px 0}
+ .ohColumns{display:flex;flex-direction:column;margin:30px auto}
+ .ohColumns section,.ohColumns aside{padding:0;border:none}
+ .ohColumns aside{border-top:1px solid #ddd;padding-top:24px;margin-top:32px}
+ .ohItem{grid-template-columns:64px 1fr auto}
+ .ohColumns aside>.ohLine,.ohPay section label{margin-bottom:12px}
+ .ohPay section .ohBlack{max-width:none}
+ .ohPay address{margin:12px 0 20px;padding-bottom:20px}
+}
+.ohPay .ohTop{display:flex}
+.ohPay .ohColumns aside{position:static;background:none;border:none;box-shadow:none}
+.ohPay .ohItem .photo{margin:0;display:block;width:100%;height:auto;aspect-ratio:4/5}
+body:has(.ohConfirmation[open]){overflow:hidden}
+
+.ohPay .ohTop button:disabled{opacity:1;text-decoration:none;color:#888;cursor:default}
+.ohPay .ohColumns h2,.ohPay dialog h2{font:400 19px/1.4 Inter,Arial,sans-serif;text-transform:none;letter-spacing:0;margin:0}
+.ohPay .ohColumns section label input{accent-color:#111}
+.ohPay .ohShipping{padding:24px 0;border-bottom:1px solid #ddd;margin-bottom:48px}
+.ohPay .ohShipping strong{font-size:15px}
+.ohPay .ohBlack,.purchasePage .addrDrawer .pill{background:#111;color:white;border-radius:2px}
+.ohPay .ohBlack:hover,.purchasePage .addrDrawer .pill:hover{background:#333;color:white}
+.ohPay dialog.ohConfirmation.confirmed{width:min(92vw,502px);padding:42px 34px 38px;font-size:16px}
+.ohPay .ohConfirmation.confirmed h2{font-size:clamp(26px,5vw,38px);letter-spacing:-.025em}
+.ohPay .ohConfirmation p{font-size:16px;line-height:1.6;margin:16px 0 32px}
+.ohPay .ohConfirmation .ohLine:last-of-type{border-bottom:1px solid #eee}
+.ohPay .ohConfirmation.confirmed .ohBlack{margin:30px 0 26px}
+.ohPay .ohConfirmation a{font-size:16px}
+@media(max-width:520px){
+ .ohPay .ohTop{font-size:12px}
+ .ohPay dialog.ohConfirmation.confirmed{padding:38px 20px 28px}
+ .ohPay .ohConfirmation .ohLine,.ohPay .ohConfirmation .ohLine strong{font-size:14px}
+}
+.ohPay .ohBlack:disabled{background:#444;color:white;opacity:1;text-decoration:none;cursor:not-allowed}
+.ohPay dialog.ohConfirmation a.ohBlack{color:white;text-decoration:none}
+
+.ohTop>div {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  width:min(100%,510px);
+  gap:0;
+}
+.ohRail {
+  position:absolute;
+  inset:16px calc(100% / 6) auto;
+  height:2px;
+  background:#e4e4e4;
+  z-index:-2;
+}
+.ohRail::after {
+  content:'';
+  display:block;
+  height:100%;
+  background:#151515;
+  transform-origin:left;
+  transform:scaleX(calc(var(--position) / 2));
+}
+.ohCursor {
+  position:absolute;
+  width:calc(100% / 3);
+  top:0;
+  left:0;
+  transform:translateX(calc(var(--position) * 100%));
+  z-index:-1;
+}
+.ohCursor::before {
+  content:'';
+  display:block;
+  margin:auto;
+  width:34px;
+  height:34px;
+  background:#151515;
+  border-radius:50%;
+  box-shadow:0 0 0 4px white,0 0 0 5px #d4d4d4;
+}
+.ohPay .ohTop .ohStep {
+  display:grid;
+  justify-items:center;
+  gap:10px;
+  color:#222;
+  font-weight:500;
+  text-decoration:none;
+  line-height:1.4;
+}
+.ohPay .ohTop .ohStep:disabled:not([aria-current]){color:#747474}
+.ohNode {
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  background:white;
+  border:1px solid #ccc;
+  border-radius:50%;
+  font-size:13px;
+  font-weight:600;
+  box-shadow:0 0 0 4px white;
+}
+.ohStep[aria-current] .ohNode{color:white;background:transparent;border-color:transparent;box-shadow:none}
+.ohStep[aria-current]{font-weight:650}
+.ohStep:enabled .ohNode{border-color:#151515}
+.ohStep:enabled:hover .ohNode{background:#151515;color:white;transform:translateY(-2px)}
+.ohStep:enabled:active .ohNode{transform:scale(.94)}
+.ohTick,.ohLoader {
+  display:grid;
+  place-items:center;
+  width:60px;
+  height:60px;
+  border-radius:50%;
+  margin:0 auto 22px;
+}
+.ohTick {background:#111;color:white}
+.ohLoader {border:3px solid #eee;border-top-color:#111}
+.ohConfirmation.confirmed>a {display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+  .ohCursor,.ohRail::after {transition:transform .5s cubic-bezier(.22,.8,.25,1)}
+  .ohNode {transition:transform .2s,background-color .2s,color .2s}
+  .ohStep[aria-current] .ohNode {animation:ohFade .2s .23s both}
+  .ohStep[aria-current] span:last-child {animation:ohLift .32s .12s both}
+  .ohNode path {stroke-dasharray:1;animation:ohDraw .3s .12s both}
+  .ohColumns>section {animation:ohLift .32s ease-out both}
+  .ohLoader {animation:ohRotate .85s linear infinite}
+  .ohConfirmation[open] {animation:ohReveal .36s cubic-bezier(.16,.85,.3,1) both}
+  .ohConfirmation[open]:not(.confirmed)::backdrop {animation:ohFade .24s ease-out both}
+  .ohTick {animation:ohSettle .42s .1s ease-out both}
+  .ohTick path {stroke-dasharray:1;animation:ohDraw .34s .31s ease-in-out both}
+  .ohConfirmation.confirmed :is(h2,p,.ohLine,a) {
+    animation:ohLift .35s .42s ease-out both;
+  }
+  .ohConfirmation.confirmed p {animation-delay:.49s}
+  .ohConfirmation.confirmed .ohLine {animation-delay:.56s}
+  .ohConfirmation.confirmed .ohLine+.ohLine {animation-delay:.62s}
+  .ohConfirmation.confirmed a {animation-delay:.7s}
+}
+@keyframes ohReveal {
+  from {opacity:0;transform:translateY(14px) scale(.97)}
+  to {opacity:1;transform:none}
+}
+@keyframes ohSettle {
+  from {opacity:0;transform:scale(.65)}
+  70% {opacity:1;transform:scale(1.05)}
+  to {transform:scale(1)}
+}
+@keyframes ohDraw {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ohLift {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes ohFade {from{opacity:0}to{opacity:1}}
+@keyframes ohRotate {to{transform:rotate(360deg)}}
+.ohReceipt {
+  width:min(100%,540px);
+  margin:0 auto;
+  padding:20px 0 18px;
+  text-align:center;
+  color:#161616;
+  font-size:14px;
+  line-height:1.55;
+}
+.ohReceipt .ohTick {width:40px;height:40px;margin-bottom:12px}
+.ohReceipt .ohTick svg {width:23px;height:23px}
+.receiptPin svg {width:23px;height:28px}
+.receiptTruck svg {width:27px;height:22px}
+.ohReceipt #confirmedTitle {
+  font-size:clamp(24px,3vw,34px);
+  letter-spacing:-.04em;
+  line-height:1.2;
+  text-transform:none;
+  margin:0 0 8px;
+  outline:none;
+}
+.ohReceipt p {margin:0;color:#555;font-size:14px}
+.receiptDate,.receiptHelp {margin-top:10px;font-size:13px;color:#666}
+.ohReceipt b {font-weight:500;color:#111}
+.receiptDelivery {
+  display:grid;
+  grid-template-columns:52px 1fr 145px;
+  gap:14px;
+  margin:20px 0 16px;
+  padding:18px;
+  background:#f1f0ee;
+  border-radius:12px;
+  text-align:left;
+}
+.ohReceipt small {display:block;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#616161}
+.receiptPin {width:52px;height:52px;border-radius:50%;background:white;display:grid;place-items:center;grid-row:1/3}
+.receiptEta {grid-column:2/-1;font-size:20px;font-weight:500;padding:2px 0 12px;border-bottom:1px solid white}
+.receiptEta small {margin-bottom:6px;letter-spacing:.2em}
+.receiptAddress {overflow-wrap:anywhere;color:#555;font-size:13px;line-height:1.65}
+.receiptAddress b {display:block;margin:4px 0;font-size:14px}
+.receiptTruck {border-left:1px solid #ddd;text-align:center;font-size:13px;color:#555;padding:8px 0 0 16px}
+.receiptTruck svg {display:block;margin:10px auto;color:black}
+.receiptTruck small {letter-spacing:.06em;font-size:11px}
+.receiptTotal {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;text-align:left;font-size:13px;color:#666}
+.receiptTotal strong {color:#111;font-size:20px;font-weight:500}
+.receiptTotal :nth-child(even) {text-align:right}
+.ohReceipt .receiptTrack {display:block;text-align:center;width:100%;padding:12px;background:#171717;color:white;border-radius:4px;font-size:14px;margin:18px 0 10px}
+.ohReceipt .receiptTrack:hover {background:#333;color:white}
+.receiptContinue,.receiptHelp a {text-decoration:underline;text-underline-offset:3px}
+.receiptContinue {display:inline-block;margin-top:4px;font-size:13px}
+.receiptHelp {margin-top:20px;font-size:13px}
+@media(max-width:620px){
+  .ohReceipt {padding-top:20px}
+  .ohReceipt p,.receiptDate {font-size:13px}
+  .receiptDelivery {grid-template-columns:40px 1fr;padding:14px;gap:10px;margin:16px 0}
+  .receiptPin {width:40px;height:40px;grid-row:1}
+  .receiptPin svg {width:18px}
+  .receiptEta {font-size:17px;padding:0;border:none}
+  .receiptAddress,.receiptTruck {grid-column:1/-1;border:none;border-top:1px solid #ddd;padding:12px 0 0}
+  .receiptTruck {display:flex;align-items:center;gap:8px;font-size:13px}
+  .receiptTruck small,.receiptTruck br {display:none}
+  .receiptTruck svg {margin:0;width:22px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ohReceipt :is(h2,p,.receiptDate,.receiptDelivery,.receiptTotal,.receiptTrack,.receiptContinue,.receiptHelp){animation:ohLift .48s .35s ease-out both}
+  .ohReceipt .receiptDelivery {animation-delay:.48s}
+  .ohReceipt .receiptTotal {animation-delay:.56s}
+  .ohReceipt .receiptTrack,.ohReceipt .receiptContinue,.ohReceipt .receiptHelp {animation-delay:.62s}
+}
