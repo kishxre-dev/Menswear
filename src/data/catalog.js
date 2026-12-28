@@ -509,6 +509,39 @@ export function getGuestToken() {
   return localStorage.ohGuest
 }
 
+function localStockFallback() {
+  const stock = []
+  for (let i = 0; i < names.length; i++) {
+    if (!names[i] || removedProducts.has(i)) continue
+    for (const size of sizes(i)) {
+      stock.push({ sku: sku(i), size, qty: 10 })
+    }
+  }
+  return { online: false, stock }
+}
+
+function localQuoteFallback(input = []) {
+  const lines = (Array.isArray(input) ? input : []).map(({ i, size }) => ({
+    i,
+    size,
+    amount: prices[i] || 0,
+    sku: sku(i),
+    name: names[i] || '',
+  }))
+  const total = lines.reduce((n, l) => n + l.amount, 0)
+  const savings = lines.reduce((n, l) => n + ((mrp[l.i] || l.amount) - l.amount), 0)
+  return { lines, total, savings }
+}
+
+async function parseJsonSafe(res) {
+  const text = await res.text()
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
 export async function apiPost(path, data = {}) {
   const token = getGuestToken()
   const res = await fetch('/api/' + path, {
@@ -516,8 +549,39 @@ export async function apiPost(path, data = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, ...data }),
   })
-  const result = await res.json()
-  if (!res.ok) throw Error(result.error)
+  const result = await parseJsonSafe(res)
+  if (!result) {
+    if (path === 'stock') return localStockFallback()
+    if (path === 'quote') return localQuoteFallback(data.lines)
+    if (path === 'orders') {
+      try { return JSON.parse(localStorage.getItem('ohStaticOrders') || '[]') } catch { return [] }
+    }
+    if (path === 'checkout') {
+      const q = localQuoteFallback(data.lines)
+      const order = {
+        ...q,
+        id: data.id || crypto.randomUUID(),
+        customer: {
+          name: data.name,
+          phone: data.phone,
+          address: data.address,
+          city: data.city,
+          state: data.state,
+          pin: data.pin,
+        },
+        date: new Date().toISOString(),
+        payment: 'COD',
+        status: 'Confirmed',
+      }
+      try {
+        const prev = JSON.parse(localStorage.getItem('ohStaticOrders') || '[]')
+        localStorage.setItem('ohStaticOrders', JSON.stringify([order, ...prev]))
+      } catch {}
+      return order
+    }
+    throw Error('Service unavailable on static hosting.')
+  }
+  if (!res.ok) throw Error(result.error || 'Request failed')
   return result
 }
 
@@ -527,8 +591,9 @@ export async function sessionAction(action, data = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
-  const result = await res.json()
-  if (!res.ok) throw Error(result.error)
+  const result = await parseJsonSafe(res)
+  if (!result) throw Error('Account service requires the Node server.')
+  if (!res.ok) throw Error(result.error || 'Request failed')
   return result
 }
 
