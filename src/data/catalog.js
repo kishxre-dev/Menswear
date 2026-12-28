@@ -185,8 +185,8 @@ export const descriptions = [
 export const sets = [[0, 6], [1, 7], [2, 8], [3, 9], [4, 10], [5, 11], [12, 10], [13, 6], [14, 8], [15, 6], [17, 8]]
 export const titles = ['Last Train', 'Concrete', 'Daybreak', 'Red Line', 'Midnight', 'Coast', 'Pier Walk', 'After Hours', 'Green Room', 'Pulse', 'Wine Hour']
 export const outfitImage = i => i < 6
-  ? { file: '/runway' + (i < 3 ? 1 : 2) + '.webp', position: (i % 3) * 50 }
-  : { file: i < 9 ? '/runway3.webp' : '/runway4.webp', position: i < 9 ? (i - 6) * 50 : (i - 9) * 100 }
+  ? { file: '/images/runway' + (i < 3 ? 1 : 2) + '.webp', position: (i % 3) * 50 }
+  : { file: i < 9 ? '/images/runway3.webp' : '/images/runway4.webp', position: i < 9 ? (i - 6) * 50 : (i - 9) * 100 }
 export const waist = ['28', '30', '32', '34', '36']
 export const moodItems = {
   'Weekly Edit': [20, 5, 13, 21, 11, 6],
@@ -366,16 +366,16 @@ export function flatHTML(i) {
     return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(${customImg}) center/cover #1a1a1a"></div>`
   }
   if (i === 26) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/custom-OH-027-front.webp) center/cover #d7c3aa"></div>`
+    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/custom-OH-027-front.webp) center/cover #d7c3aa"></div>`
   }
   if (i === 25) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/ash-hoodie-front.webp) center/cover #cfc4b6"></div>`
+    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/ash-hoodie-front.webp) center/cover #cfc4b6"></div>`
   }
   if (i === 24) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/moss-shirt-front.webp?v=2) center/cover #dfd0b8"></div>`
+    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/moss-shirt-front.webp?v=2) center/cover #dfd0b8"></div>`
   }
   if (i >= 20) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/four.webp) ${(i % 2) * 100}% ${i >= 22 ? 100 : 0}% /200% 200%"></div>`
+    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/four.webp) ${(i % 2) * 100}% ${i >= 22 ? 100 : 0}% /200% 200%"></div>`
   }
   const map = {
     6: ['set3', 3, 3, 2],
@@ -388,12 +388,12 @@ export function flatHTML(i) {
   const entry = i < 6 ? ['pieces', i, 3, 3] : map[i]
   if (!entry) return shotHTML(i, true)
   const [file, n, cols, rows] = entry
-  return `<div role="img" aria-label="${escHTML(names[i])}" class="photo flat" style="background:url(/${file}.webp) ${((n % cols) * 100) / (cols - 1)}% ${(Math.floor(n / cols) * 100) / (rows - 1)}% / ${cols * 100}% ${rows * 100}%"></div>`
+  return `<div role="img" aria-label="${escHTML(names[i])}" class="photo flat" style="background:url(/images/${file}.webp) ${((n % cols) * 100) / (cols - 1)}% ${(Math.floor(n / cols) * 100) / (rows - 1)}% / ${cols * 100}% ${rows * 100}%"></div>`
 }
 
 export function shotHTML(i, full = false) {
   if (i >= 20) {
-    return `<div class="photo" role="img" aria-label="${escHTML(names[i])}" style="background:url(/moods.webp) ${i >= 22 ? 99.8 : 0.2}% ${i % 2 ? 100 : 0}% /402% auto"></div>`
+    return `<div class="photo" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/moods.webp) ${i >= 22 ? 99.8 : 0.2}% ${i % 2 ? 100 : 0}% /402% auto"></div>`
   }
   if (i >= 12) {
     const tile = [[1, 0], [1, 1], [1, 2], [4, 0], [4, 1], [4, 2], [5, 3], [3, 1]][i - 12]
@@ -401,10 +401,10 @@ export function shotHTML(i, full = false) {
     const [set, n] = full ? fullList : tile
     const cols = set === 5 ? 2 : 3
     const rows = set === 2 ? 3 : set === 1 || set === 4 ? 1 : 2
-    return `<div role="img" aria-label="${escHTML(names[i])}" class="photo extra ${rows === 1 ? 'worn' : 'flat'}" style="background-image:url(/set${set}.webp);background-size:${cols * 100}% ${rows === 1 ? 'auto' : rows * 100 + '%'};background-position:${((n % cols) * 100) / (cols - 1)}% ${rows === 1 ? 0 : (Math.floor(n / cols) * 100) / (rows - 1)}%"></div>`
+    return `<div role="img" aria-label="${escHTML(names[i])}" class="photo extra ${rows === 1 ? 'worn' : 'flat'}" style="background-image:url(/images/set${set}.webp);background-size:${cols * 100}% ${rows === 1 ? 'auto' : rows * 100 + '%'};background-position:${((n % cols) * 100) / (cols - 1)}% ${rows === 1 ? 0 : (Math.floor(n / cols) * 100) / (rows - 1)}%"></div>`
   }
   const k = i % 6
-  const img = k >= 3 ? '/second.webp' : '/first.webp'
+  const img = k >= 3 ? '/images/second.webp' : '/images/first.webp'
   return `<div class="photo studio" style="background-image:url(${img});background-position:${(k % 3) * 50}% ${full ? 50 : i >= 6 ? 100 : 0}%;background-size:300% ${full ? '100%' : 'auto'}"></div>`
 }
 
@@ -417,16 +417,16 @@ export function wornHTML(i) {
     return `<div class="photo" role="img" aria-label="${escHTML(names[i])}" style="background:url(${customImg}) center/cover #1a1a1a"></div>`
   }
   if (i === 26) {
-    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/custom-OH-027-model.webp) center top/cover #c9b092"></div>`
+    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/images/custom-OH-027-model.webp) center top/cover #c9b092"></div>`
   }
   if (i === 25) {
-    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/ash-hoodie-model.webp) center top/cover #c2b3a1"></div>`
+    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/images/ash-hoodie-model.webp) center top/cover #c2b3a1"></div>`
   }
   if (i === 24) {
-    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/moss-shirt-model.webp) center top/cover #f6f6f6"></div>`
+    return `<div class="photo" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/images/moss-shirt-model.webp) center top/cover #f6f6f6"></div>`
   }
   if (i === 18 || i === 19) {
-    return `<div class="photo streetwear" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/street.webp) ${i === 18 ? 0 : 100}% 100% / 200% 200%"></div>`
+    return `<div class="photo streetwear" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(/images/street.webp) ${i === 18 ? 0 : 100}% 100% / 200% 200%"></div>`
   }
   return i < 3 ? photoHTML(i) : shotHTML(i)
 }
@@ -456,11 +456,11 @@ export function productGallery(i) {
       { label: 'Front', html: flatHTML(i) },
       {
         label: 'Back',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back embroidery" style="background:url(/custom-OH-027-back.webp) center/cover #d7c3aa"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back embroidery" style="background:url(/images/custom-OH-027-back.webp) center/cover #d7c3aa"></div>`,
       },
       {
         label: 'Detail',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} palm embroidery and button detail" style="background:url(/custom-OH-027-detail.webp) center/cover #d7c3aa"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} palm embroidery and button detail" style="background:url(/images/custom-OH-027-detail.webp) center/cover #d7c3aa"></div>`,
       },
     ]
   }
@@ -470,11 +470,11 @@ export function productGallery(i) {
       { label: 'Front', html: flatHTML(i) },
       {
         label: 'Back',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back graphic" style="background:url(/ash-hoodie-back.webp) center/cover #cfc4b6"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back graphic" style="background:url(/images/ash-hoodie-back.webp) center/cover #cfc4b6"></div>`,
       },
       {
         label: 'Detail',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} fabric and cuff detail" style="background:url(/ash-hoodie-detail.webp) center/cover #cfc4b6"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} fabric and cuff detail" style="background:url(/images/ash-hoodie-detail.webp) center/cover #cfc4b6"></div>`,
       },
     ]
   }
@@ -484,11 +484,11 @@ export function productGallery(i) {
       { label: 'Front', html: flatHTML(i) },
       {
         label: 'Back',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back" style="background:url(/moss-shirt-back.webp?v=2) center/cover #dfd0b8"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} back" style="background:url(/images/moss-shirt-back.webp?v=2) center/cover #dfd0b8"></div>`,
       },
       {
         label: 'Detail',
-        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} collar and pocket detail" style="background:url(/moss-shirt-detail.webp?v=2) center/cover #dfd0b8"></div>`,
+        html: `<div class="photo flat" role="img" aria-label="${escHTML(names[i])} collar and pocket detail" style="background:url(/images/moss-shirt-detail.webp?v=2) center/cover #dfd0b8"></div>`,
       },
     ]
   }

@@ -721,6 +721,7 @@ app.get('/sitemap.xml', (req, res) => {
 })
 
 app.use('/products', (req,res,next) => { res.set('Cache-Control','public,max-age=604800'); next() }, express.static(path.resolve('public/products'), { index: false }))
+app.use('/images', (req,res,next) => { res.set('Cache-Control','public,max-age=604800'); next() }, express.static(path.resolve('public/images'), { index: false }))
 
 // Serve images from public/images/<name>.webp (with .png fallback) at /<name>.webp
 app.get(/^\/(crew|wall|trio|chrome|clock|runway[1-4]|fits|stickers|off|first|second|moods|four|pieces|street|editorial|set[1-6]|street-royalty|too-much|own-time|off-duty|moss-shirt-(front|back|detail|model)|ash-hoodie-(front|back|detail|model)|palm-shirt-(front|back|detail|model)|rust-polo-(front|back|detail|model)|custom-OH-\d+(-[a-z0-9]+)?)\.(webp|png|jpg)$/, (req, res) => {

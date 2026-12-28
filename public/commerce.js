@@ -305,7 +305,7 @@ const hero=model.closest('.mix')
 const campaign=document.createElement('section')
 campaign.className='trio'
 campaign.hidden=true
-campaign.innerHTML='<img alt="Three menswear looks with a blue dress shirt, ivory camp shirt and burgundy hoodie" src="/trio.webp"><div><small>OFFHOUR &nbsp; / &nbsp; MENSWEAR</small><h2>FROM WORK<br>TO WEEKEND<span>.</span></h2><a href="?page=shop">Shop the collection &nbsp; ↗</a></div>'
+campaign.innerHTML='<img alt="Three menswear looks with a blue dress shirt, ivory camp shirt and burgundy hoodie" src="/images/trio.webp"><div><small>OFFHOUR &nbsp; / &nbsp; MENSWEAR</small><h2>FROM WORK<br>TO WEEKEND<span>.</span></h2><a href="?page=shop">Shop the collection &nbsp; ↗</a></div>'
 const deck=document.createElement('div')
 deck.className='campaignDeck'
 deck.setAttribute('aria-label','OFFHOUR collections')
@@ -314,7 +314,7 @@ hero.before(deck)
 const third=document.createElement('section')
 third.className='trio'
 third.hidden=true
-third.innerHTML='<img src="/crew.webp" alt="Three friends in a flannel shirt, green camp shirt and black bomber jacket"><div><small>OFFHOUR &nbsp; / &nbsp; THE CASUAL EDIT</small><h2>OFF THE<br>CLOCK<span>.</span></h2><a href="?page=shop&category=Shirts">Shop shirts &nbsp; ↗</a></div>'
+third.innerHTML='<img src="/images/crew.webp" alt="Three friends in a flannel shirt, green camp shirt and black bomber jacket"><div><small>OFFHOUR &nbsp; / &nbsp; THE CASUAL EDIT</small><h2>OFF THE<br>CLOCK<span>.</span></h2><a href="?page=shop&category=Shirts">Shop shirts &nbsp; ↗</a></div>'
 function poster(theme,title,order){
  const panel=document.createElement('section')
  panel.className='lookPoster '+theme
@@ -623,7 +623,7 @@ const media=matchMedia('(max-width:940px)')
 const stage=document.createElement('main')
 stage.id='lookMobile'
 stage.innerHTML=`<div class="lookIntro"><h1>OUTFITS</h1><span>Swipe to browse. Tap a model to shop.</span></div>
-<div class="lookTrack">${titles.map((name,i)=>`<button aria-label="Shop ${name}" style="background-image:url(/runway${i<3?1:2}.webp);background-position:${i%3*50}% center"></button>`).join('')}</div>
+<div class="lookTrack">${titles.map((name,i)=>`<button aria-label="Shop ${name}" style="background-image:url(/images/runway${i<3?1:2}.webp);background-position:${i%3*50}% center"></button>`).join('')}</div>
 <div class="lookControls"><button aria-label="Previous outfit">←</button><div aria-live="polite"></div><button aria-label="Next outfit">→</button></div>`
 frame.before(stage)
 const sheet=document.createElement('dialog')

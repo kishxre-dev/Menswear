@@ -13,7 +13,7 @@ export default function CategoryRail() {
       <div className="categoryTrack">
         {categories.map(([label, id, category = label]) => (
           <a key={label} href={'?page=shop&category=' + encodeURIComponent(category)}>
-            <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: flatHTML(id).replace(/url\(\/(pieces|set3)\.webp/g, 'url(/products/cards/$1.webp') }} />
+            <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: flatHTML(id).replace(/url\(\/images\/(pieces|set3)\.webp/g, 'url(/products/cards/$1.webp') }} />
             <span>{label}</span>
           </a>
         ))}

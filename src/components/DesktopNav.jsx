@@ -72,7 +72,7 @@ export default function DesktopNav() {
               </div>
             ))}
             <a className="navCampaign" href={target}>
-              <img className={'nav-' + image} src={'/' + image + '.webp'} alt="" />
+              <img className={'nav-' + image} src={'/images/' + image + '.webp'} alt="" />
               <span>{caption}</span>
             </a>
           </div>}

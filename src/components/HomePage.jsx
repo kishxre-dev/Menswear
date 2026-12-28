@@ -363,7 +363,7 @@ export default function HomePage({ member, saved, onSaved, onShowModal, getCart,
         <section className="hero mix" id="fitCheck" aria-label="Fit Check" dangerouslySetInnerHTML={{ __html: firstView }} />
 
         <a className="lookPoster lineup" href="?page=outfits" draggable="false" aria-label="Shop Street Royalty outfits" hidden>
-          <img className="posterImg" width="1600" height="900" loading="lazy" fetchPriority="low" src="/street-royalty.webp" alt="Six models wearing monochrome streetwear and blazers" />
+          <img className="posterImg" width="1600" height="900" loading="lazy" fetchPriority="low" src="/images/street-royalty.webp" alt="Six models wearing monochrome streetwear and blazers" />
           <h2>STREET ROYALTY</h2>
         </a>
 
@@ -392,7 +392,7 @@ export default function HomePage({ member, saved, onSaved, onShowModal, getCart,
             </svg>
             <img
               className="posterImg" width="1600" height="900" loading="lazy" fetchPriority="low"
-              src="/too-much.webp?v=4"
+              src="/images/too-much.webp?v=4"
               alt="Three models wearing all-black leather, blazer and puffer jackets"
             />
           </div>

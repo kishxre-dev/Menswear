@@ -32,8 +32,8 @@ export default function OutfitsPage({ getCart, pushToCart, openBag, drawerRef })
       items: names,
       price: prices,
       looks: titles,
-      sheet: '/runway2.webp',
-      second: '/runway1.webp',
+      sheet: '/images/runway2.webp',
+      second: '/images/runway1.webp',
       pairs: sets, images: titles.map((_, i) => outfitImage(i)),
     }
     window.outfitCards = (doc) => {
