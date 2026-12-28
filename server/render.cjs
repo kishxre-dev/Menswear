@@ -9,7 +9,7 @@ const productUrl = name => '/?product=' + encodeURIComponent(name.toLowerCase().
 const categoryTypes = ['Shirts','T-shirts','Hoodies','Sweatshirts','Jackets','Jeans','Cargos','Trousers','Chinos','Joggers','Accessories']
 const productPhotos = ['terracotta-shirt','indigo-denim-overshirt','mustard-knit-polo','black-cargo-joggers','ivory-oxford-shirt','olive-utility-jacket','washed-grey-graphic-tee','navy-pleated-trousers','maroon-corduroy-shirt','sage-linen-hoodie']
 
-module.exports = (c, getRemovedSet, port, images) => {
+module.exports = (c, getRemovedSet, port, images, pool) => {
   const base = process.env.PUBLIC_URL || (port === 5174 ? 'http://localhost:' : 'http://127.0.0.1:') + port
   const firstView = fs.readFileSync(fs.existsSync('dist/fit-check.html') ? 'dist/fit-check.html' : 'src/components/fit-check.html','utf8')
   const preview = `<div class="storeNotice">Free delivery across India <span>·</span> <a href="/#drop">Shop new arrivals</a></div>
@@ -38,7 +38,7 @@ module.exports = (c, getRemovedSet, port, images) => {
       const {urls, ids, categories} = inventory()
       return [...new Set(['/', shop, outfits, ...categories.map(categoryUrl), ...ids.map(i=>urls[i])])]
     },
-    renderPage(req,res) {
+    async renderPage(req,res) {
       const {urls, ids, categories} = inventory()
       const q = new URL(req.originalUrl, base).searchParams
       const page = q.get('page')
@@ -63,7 +63,7 @@ module.exports = (c, getRemovedSet, port, images) => {
         'Discover OFFHOUR menswear from Chennai, India. Shop streetwear, shirts and denim, or find a look by fit, style and budget.'
       const image = i >= 0 ? imageFor(i) : base+'/trio.webp'
       const graph = [org, site]
-      const sizes = i < 0 ? [] : db.prepare('SELECT size FROM stock WHERE sku=? AND qty>0').all(c.sku(i)).map(row=>row.size)
+      const sizes = i < 0 ? [] : (await pool.query('SELECT size FROM stock WHERE sku = $1 AND qty > 0', [c.sku(i)])).rows.map(row => row.size)
       if (i >= 0) graph.push({
         '@type':'Product', name:c.names[i], url:canonical, image, description:desc, sku:c.sku(i),
         color:c.tones[i], category:c.types[i], brand:{'@type':'Brand',name:'OFFHOUR'},

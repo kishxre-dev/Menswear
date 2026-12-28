@@ -1,25 +1,13 @@
 const express = require('express')
 const fs = require('node:fs')
 const path = require('node:path')
-const { MongoClient } = require('mongodb')
 const { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } = require('node:crypto')
 const catalog = require('./catalog.cjs')
+const { pool, DATABASE_URL, withTransaction, initSchema } = require('./db.cjs')
 
 process.chdir(path.resolve(__dirname, '..'))
 fs.mkdirSync('data', { recursive: true })
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/'
-const MONGODB_DB = process.env.MONGODB_DB || 'offhour'
-const mongoClient = new MongoClient(MONGODB_URI)
-
-let db
-let stockCol
-let ordersCol
-let customCol
-let overridesCol
-let removedCol
-let auditCol
-let adminSessionsCol
 let members
 let renderer
 
@@ -34,9 +22,13 @@ const checkoutAttempts = new Map()
 const passwordAttempts = new Map()
 
 function audit(actor, action, target, outcome = 'success') {
-  if (!auditCol) return
-  auditCol
-    .insertOne({ ts: new Date().toISOString(), actor, action, target, outcome })
+  pool
+    .query('INSERT INTO audit_logs (actor, action, target, outcome) VALUES ($1, $2, $3, $4)', [
+      actor,
+      action,
+      target,
+      outcome,
+    ])
     .catch(() => {})
 }
 
@@ -66,8 +58,8 @@ function verifyAdminKey(input) {
 async function identifyAdmin(req) {
   const sid = (req.headers.cookie || '').match(/(?:^|; *)oh_admin_session=([a-f0-9]{64})(?:;|$)/)?.[1] || ''
   if (!sid) return { sid: '', authenticated: false }
-  const row = await adminSessionsCol.findOne({ sid, expires: { $gt: Date.now() } })
-  return { sid, authenticated: Boolean(row) }
+  const { rows } = await pool.query('SELECT sid FROM admin_sessions WHERE sid = $1 AND expires > $2', [sid, Date.now()])
+  return { sid, authenticated: rows.length > 0 }
 }
 
 function setAdminCookie(res, value, maxAge) {
@@ -109,7 +101,7 @@ catalog.sizes = (i) => customSizeMap.get(i) || builtIn.sizes(i)
 const getRemovedSet = () => removedSet
 
 async function syncRemovedFromDb() {
-  const rows = await removedCol.find({}).toArray()
+  const { rows } = await pool.query('SELECT idx FROM removed_products')
   removedSet = new Set(rows.map((r) => r.idx))
 }
 
@@ -134,9 +126,9 @@ async function syncCatalogFromDb() {
   catalog.cuts.push(...builtIn.cuts)
   catalog.descriptions.push(...builtIn.descriptions)
 
-  const customs = await customCol.find({}).sort({ idx: 1 }).toArray()
+  const { rows: customs } = await pool.query('SELECT idx, data FROM custom_products ORDER BY idx ASC')
   for (const row of customs) {
-    const p = JSON.parse(row.body)
+    const p = row.data
     catalog.names[row.idx] = p.name
     catalog.prices[row.idx] = p.price
     catalog.mrp[row.idx] = p.mrp
@@ -150,10 +142,10 @@ async function syncCatalogFromDb() {
     if (p.color) customColorMap.set(row.idx, p.color)
   }
 
-  const overrides = await overridesCol.find({}).toArray()
+  const { rows: overrides } = await pool.query('SELECT idx, data FROM product_overrides')
   for (const row of overrides) {
     if (catalog.names[row.idx] === undefined) continue
-    const ov = JSON.parse(row.body)
+    const ov = row.data
     if (ov.name) catalog.names[row.idx] = ov.name
     if (Number.isInteger(ov.price)) catalog.prices[row.idx] = ov.price
     if (Number.isInteger(ov.mrp)) catalog.mrp[row.idx] = ov.mrp
@@ -265,17 +257,41 @@ if (process.env.PUBLIC_URL && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(process.env.PUB
   throw Error('Set a valid HTTPS origin')
 }
 
-const parseOrderDoc = (doc) => {
-  if (!doc) return null
-  if (doc.body && typeof doc.body === 'string') return JSON.parse(doc.body)
-  const { _id, token, seq, ...order } = doc
+function rowToOrder(row) {
+  if (!row) return null
+  const order = {
+    lines: row.lines,
+    total: row.total,
+    savings: row.savings,
+    id: row.id,
+    customer: row.customer,
+    date: row.date instanceof Date ? row.date.toISOString() : row.date,
+    payment: row.payment,
+    status: row.status,
+  }
+  if (row.link_id) order.linkId = row.link_id
+  if (row.url) order.url = row.url
   return order
 }
 
 async function save(order) {
-  await ordersCol.updateOne(
-    { id: order.id },
-    { $set: { ...order, body: JSON.stringify(order) } }
+  await pool.query(
+    `UPDATE orders
+     SET customer = $2::jsonb, lines = $3::jsonb, total = $4, savings = $5,
+         date = $6, payment = $7, status = $8, link_id = $9, url = $10
+     WHERE id = $1`,
+    [
+      order.id,
+      JSON.stringify(order.customer),
+      JSON.stringify(order.lines),
+      order.total,
+      order.savings || 0,
+      order.date,
+      order.payment,
+      order.status,
+      order.linkId || null,
+      order.url || null,
+    ]
   )
 }
 
@@ -295,11 +311,17 @@ async function gateway(apiPath, body) {
 
 async function cancel(order) {
   if (order.status === 'Cancelled') return
-  for (const x of order.lines) {
-    await stockCol.updateOne({ sku: x.sku, size: x.size }, { $inc: { qty: 1 } })
-  }
-  order.status = 'Cancelled'
-  await save(order)
+  await withTransaction(async (client) => {
+    for (const x of order.lines) {
+      await client.query('UPDATE stock SET qty = qty + 1 WHERE sku = $1 AND size = $2', [x.sku, x.size])
+    }
+    order.status = 'Cancelled'
+    await client.query('UPDATE orders SET status = $2, url = $3 WHERE id = $1', [
+      order.id,
+      order.status,
+      order.url || null,
+    ])
+  })
 }
 
 async function sync(order) {
@@ -307,8 +329,8 @@ async function sync(order) {
   const link = order.linkId
     ? await gateway('/' + order.linkId)
     : (await gateway('?reference_id=' + order.id)).payment_links?.find((l) => l.reference_id === order.id)
-  const freshRow = await ordersCol.findOne({ id: order.id })
-  const freshStatus = freshRow ? parseOrderDoc(freshRow).status : null
+  const { rows } = await pool.query('SELECT status FROM orders WHERE id = $1', [order.id])
+  const freshStatus = rows[0]?.status || null
   if (!link && Date.now() - Date.parse(order.date) > 3600000 && freshStatus === 'Awaiting payment') {
     await cancel(order)
     return
@@ -337,8 +359,8 @@ async function api(apiPath, data, req, res) {
   const uid = (await members.identify(req)).uid
   if (apiPath === '/api/quote') return catalog.quote(data.lines)
   if (apiPath === '/api/stock') {
-    const stock = await stockCol.find({}, { projection: { _id: 0 } }).toArray()
-    return { online: upiReady, stock }
+    const { rows } = await pool.query('SELECT sku, size, qty FROM stock ORDER BY sku, size')
+    return { online: upiReady, stock: rows }
   }
   if (apiPath === '/api/admin/login') {
     const ip = req.socket?.remoteAddress || 'local'
@@ -353,18 +375,21 @@ async function api(apiPath, data, req, res) {
     }
     adminAttempts.delete(ip)
     const prevSid = (await identifyAdmin(req)).sid
-    if (prevSid) await adminSessionsCol.deleteOne({ sid: prevSid })
-    await adminSessionsCol.deleteMany({ expires: { $lte: now } })
     const freshSid = randomBytes(32).toString('hex')
     const ttlSeconds = 28800
-    await adminSessionsCol.insertOne({ sid: freshSid, expires: now + ttlSeconds * 1000, created: now })
+    await pool.query('DELETE FROM admin_sessions WHERE sid = $1 OR expires <= $2', [prevSid || '', now])
+    await pool.query('INSERT INTO admin_sessions (sid, expires, created) VALUES ($1, $2, $3)', [
+      freshSid,
+      now + ttlSeconds * 1000,
+      now,
+    ])
     setAdminCookie(res, freshSid, ttlSeconds)
     audit('admin', 'admin.login', 'session')
     return { authenticated: true, role: 'admin' }
   }
   if (apiPath === '/api/admin/logout') {
     const { sid } = await identifyAdmin(req)
-    if (sid) await adminSessionsCol.deleteOne({ sid })
+    if (sid) await pool.query('DELETE FROM admin_sessions WHERE sid = $1', [sid])
     setAdminCookie(res, '', 0)
     if (sid) audit('admin', 'admin.logout', 'session')
     return { authenticated: false, role: null }
@@ -373,14 +398,17 @@ async function api(apiPath, data, req, res) {
     await requireAdmin(req)
     if (apiPath.endsWith('/stock')) {
       if (!Number.isInteger(data.qty) || data.qty < 0 || data.qty > 99999) throw Error('Invalid stock count')
-      const upd = await stockCol.updateOne({ sku: data.sku, size: data.size, qty: data.old }, { $set: { qty: data.qty } })
-      if (!upd.matchedCount) throw Error('Stock changed. Refresh first.')
+      const upd = await pool.query(
+        'UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3 AND qty = $4',
+        [data.qty, data.sku, data.size, data.old]
+      )
+      if (!upd.rowCount) throw Error('Stock changed. Refresh first.')
       audit('admin', 'stock.update', data.sku)
     }
     if (apiPath.endsWith('/status')) {
-      const row = await ordersCol.findOne({ id: data.id })
-      if (!row) throw Error('Order not found')
-      const order = parseOrderDoc(row)
+      const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1', [data.id])
+      if (!rows.length) throw Error('Order not found')
+      const order = rowToOrder(rows[0])
       const allowed = { Confirmed: ['Packed', 'Cancelled'], Packed: ['Shipped', 'Cancelled'], Shipped: ['Delivered'] }
       if (!allowed[order.status]?.includes(data.status)) throw Error('Refresh the order before updating')
       if (data.status === 'Cancelled') {
@@ -425,16 +453,20 @@ async function api(apiPath, data, req, res) {
         data.imageData ? saveDataUrlImage(newSku, data.imageData, 'front') : data.imageUrl || ''
       )
       const record = { name, price, mrp: mrpVal, type, tone, cut, color, description, sizes, imageUrl, gallery }
-      await customCol.insertOne({ idx: nextIdx, sku: newSku, body: JSON.stringify(record) })
-      await stockCol.bulkWrite(
-        sizes.map((sz) => ({
-          updateOne: {
-            filter: { sku: newSku, size: sz },
-            update: { $set: { sku: newSku, size: sz, qty: initialStock } },
-            upsert: true,
-          },
-        }))
-      )
+      await withTransaction(async (client) => {
+        await client.query('INSERT INTO custom_products (idx, sku, data) VALUES ($1, $2, $3::jsonb)', [
+          nextIdx,
+          newSku,
+          JSON.stringify(record),
+        ])
+        for (const sz of sizes) {
+          await client.query(
+            `INSERT INTO stock (sku, size, qty) VALUES ($1, $2, $3)
+             ON CONFLICT (sku, size) DO UPDATE SET qty = EXCLUDED.qty`,
+            [newSku, sz, initialStock]
+          )
+        }
+      })
       await syncCatalogFromDb()
       audit('admin', 'product.create', newSku)
     }
@@ -468,30 +500,34 @@ async function api(apiPath, data, req, res) {
       } else if (data.imageData) {
         ov.imageUrl = saveDataUrlImage(catalog.sku(idx), data.imageData, 'front')
       }
-      const existing = await overridesCol.findOne({ idx })
-      const merged = { ...(existing ? JSON.parse(existing.body) : {}), ...ov }
-      await overridesCol.updateOne({ idx }, { $set: { idx, body: JSON.stringify(merged) } }, { upsert: true })
+      const { rows } = await pool.query('SELECT data FROM product_overrides WHERE idx = $1', [idx])
+      const merged = { ...(rows[0]?.data || {}), ...ov }
+      await pool.query(
+        `INSERT INTO product_overrides (idx, data) VALUES ($1, $2::jsonb)
+         ON CONFLICT (idx) DO UPDATE SET data = EXCLUDED.data`,
+        [idx, JSON.stringify(merged)]
+      )
       await syncCatalogFromDb()
       audit('admin', 'product.edit', catalog.sku(idx))
     }
     if (apiPath.endsWith('/product/remove')) {
       const idx = Number(data.idx)
       if (!Number.isInteger(idx) || !catalog.names[idx]) throw Error('Unknown product')
-      await removedCol.updateOne({ idx }, { $setOnInsert: { idx } }, { upsert: true })
+      await pool.query('INSERT INTO removed_products (idx) VALUES ($1) ON CONFLICT (idx) DO NOTHING', [idx])
       await syncRemovedFromDb()
       audit('admin', 'product.remove', catalog.sku(idx))
     }
     if (apiPath.endsWith('/product/restore')) {
       const idx = Number(data.idx)
       if (!Number.isInteger(idx)) throw Error('Unknown product')
-      await removedCol.deleteOne({ idx })
+      await pool.query('DELETE FROM removed_products WHERE idx = $1', [idx])
       await syncRemovedFromDb()
       audit('admin', 'product.restore', String(idx))
     }
-    const orderRows = await ordersCol.find({}).sort({ seq: -1 }).toArray()
-    const orders = orderRows.map(parseOrderDoc)
+    const { rows: orderRows } = await pool.query('SELECT * FROM orders ORDER BY seq DESC')
+    const orders = orderRows.map(rowToOrder)
     await Promise.allSettled(orders.filter((x) => x.status === 'Awaiting payment').map(sync))
-    const stock = await stockCol.find({}, { projection: { _id: 0 } }).toArray()
+    const { rows: stock } = await pool.query('SELECT sku, size, qty FROM stock ORDER BY sku, size')
     return buildAdminSnapshot(orders, stock)
   }
 
@@ -509,9 +545,9 @@ async function api(apiPath, data, req, res) {
     if (![id, linkId, paymentId, signature, status].every((value) => typeof value === 'string' && value)) {
       throw httpError('Incomplete payment return.')
     }
-    const row = await ordersCol.findOne({ id, token: data.token })
-    if (!row) throw httpError('Order unavailable for this session.', 404)
-    const order = parseOrderDoc(row)
+    const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1 AND token = $2', [id, data.token])
+    if (!rows.length) throw httpError('Order unavailable for this session.', 404)
+    const order = rowToOrder(rows[0])
     const expected = createHmac('sha256', secret).update([order.linkId, order.id, status, paymentId].join('|')).digest()
     if (
       linkId !== order.linkId ||
@@ -522,8 +558,8 @@ async function api(apiPath, data, req, res) {
     }
     if (status !== 'paid') return { paid: false }
     await sync(order)
-    const currentRow = await ordersCol.findOne({ id, token: data.token })
-    const current = parseOrderDoc(currentRow)
+    const { rows: curRows } = await pool.query('SELECT * FROM orders WHERE id = $1 AND token = $2', [id, data.token])
+    const current = rowToOrder(curRows[0])
     if (current.payment !== 'Paid' || current.status === 'Cancelled') return { paid: false }
     return {
       paid: true,
@@ -536,17 +572,17 @@ async function api(apiPath, data, req, res) {
   }
 
   if (apiPath === '/api/orders') {
-    const rows = await ordersCol.find({ token: data.token }).sort({ seq: -1 }).toArray()
-    const orders = rows.map(parseOrderDoc)
+    const { rows } = await pool.query('SELECT * FROM orders WHERE token = $1 ORDER BY seq DESC', [data.token])
+    const orders = rows.map(rowToOrder)
     await Promise.allSettled(orders.filter((x) => x.status === 'Awaiting payment').map(sync))
     return orders
   }
 
   if (apiPath !== '/api/checkout' || !/^[-0-9a-f]{36}$/.test(data.id)) throw Error('Invalid order')
-  const old = await ordersCol.findOne({ id: data.id })
-  if (old) {
-    if (old.token !== data.token) throw Error('Invalid order')
-    return parseOrderDoc(old)
+  const { rows: oldRows } = await pool.query('SELECT * FROM orders WHERE id = $1', [data.id])
+  if (oldRows.length) {
+    if (oldRows[0].token !== data.token) throw Error('Invalid order')
+    return rowToOrder(oldRows[0])
   }
 
   const customer = {}
@@ -572,22 +608,30 @@ async function api(apiPath, data, req, res) {
   }
   if (data.expected !== order.total) throw Error('Prices changed. Refresh your bag.')
 
-  const decremented = []
-  try {
+  await withTransaction(async (client) => {
     for (const line of order.lines) {
-      const upd = await stockCol.updateOne({ sku: line.sku, size: line.size, qty: { $gt: 0 } }, { $inc: { qty: -1 } })
-      if (!upd.matchedCount) throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
-      decremented.push(line)
+      const upd = await client.query(
+        'UPDATE stock SET qty = qty - 1 WHERE sku = $1 AND size = $2 AND qty > 0',
+        [line.sku, line.size]
+      )
+      if (!upd.rowCount) throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
     }
-    const last = await ordersCol.find({}).sort({ seq: -1 }).limit(1).toArray()
-    const seq = (last[0]?.seq || 0) + 1
-    await ordersCol.insertOne({ ...order, token: data.token, seq, body: JSON.stringify(order) })
-  } catch (err) {
-    for (const line of decremented) {
-      await stockCol.updateOne({ sku: line.sku, size: line.size }, { $inc: { qty: 1 } }).catch(() => {})
-    }
-    throw err
-  }
+    await client.query(
+      `INSERT INTO orders (id, token, customer, lines, total, savings, date, payment, status)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9)`,
+      [
+        order.id,
+        data.token,
+        JSON.stringify(order.customer),
+        JSON.stringify(order.lines),
+        order.total,
+        order.savings || 0,
+        order.date,
+        order.payment,
+        order.status,
+      ]
+    )
+  })
 
   if (pay) {
     try {
@@ -660,26 +704,23 @@ app.get('/api/admin/me', async (req, res) => {
 })
 
 app.get('/api/bestsellers', async (req, res) => {
-  const rows = await ordersCol.find({}).toArray()
-  const counts = new Map()
-  for (const row of rows) {
-    const o = parseOrderDoc(row)
-    if (!['Confirmed', 'Packed', 'Shipped', 'Delivered'].includes(o.status)) continue
-    for (const item of o.lines || []) {
-      counts.set(item.i, (counts.get(item.i) || 0) + 1)
-    }
-  }
-  const ranked = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-    .slice(0, 32)
-    .map(([product]) => product)
-  res.set('Cache-Control', 'public, max-age=300').json(ranked)
+  const { rows } = await pool.query(`
+    SELECT (item->>'i')::int AS product, COUNT(*)::int AS cnt
+    FROM orders, jsonb_array_elements(lines) AS item
+    WHERE status IN ('Confirmed', 'Packed', 'Shipped', 'Delivered')
+    GROUP BY (item->>'i')::int
+    ORDER BY cnt DESC, product ASC
+    LIMIT 32
+  `)
+  res.set('Cache-Control', 'public, max-age=300').json(rows.map((r) => r.product))
 })
 
 async function publicCatalog() {
   const removed = [...getRemovedSet()]
-  const overrides = (await overridesCol.find({}).toArray()).map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
-  const customs = (await customCol.find({}).sort({ idx: 1 }).toArray()).map((r) => ({ idx: r.idx, ...JSON.parse(r.body) }))
+  const { rows: ovRows } = await pool.query('SELECT idx, data FROM product_overrides')
+  const { rows: cuRows } = await pool.query('SELECT idx, data FROM custom_products ORDER BY idx ASC')
+  const overrides = ovRows.map((r) => ({ idx: r.idx, ...r.data }))
+  const customs = cuRows.map((r) => ({ idx: r.idx, ...r.data }))
   return { builtInCount: builtIn.count, removed, overrides, customs }
 }
 app.get('/api/catalog', async (req, res) => res.json(await publicCatalog()))
@@ -810,16 +851,20 @@ if (fs.existsSync(distAssets)) {
   app.use('/assets', express.static(distAssets, { maxAge: '1y', immutable: true }))
 }
 
-app.get('/', async (req, res) => {
-  const uid = (await members.identify(req)).uid
-  const prof = await members.profile(uid)
-  req.member = {
-    logged: !!uid,
-    ...prof,
-    saved: await members.saved(uid),
+app.get('/', async (req, res, next) => {
+  try {
+    const uid = (await members.identify(req)).uid
+    const prof = await members.profile(uid)
+    req.member = {
+      logged: !!uid,
+      ...prof,
+      saved: await members.saved(uid),
+    }
+    req.storeCatalog = await publicCatalog()
+    await renderer.renderPage(req, res)
+  } catch (err) {
+    next(err)
   }
-  req.storeCatalog = await publicCatalog()
-  renderer.renderPage(req, res)
 })
 
 app.use((req, res) => {
@@ -827,65 +872,47 @@ app.use((req, res) => {
 })
 
 async function start() {
-  await mongoClient.connect()
-  db = mongoClient.db(MONGODB_DB)
-  stockCol = db.collection('stock')
-  ordersCol = db.collection('orders')
-  customCol = db.collection('custom_products')
-  overridesCol = db.collection('product_overrides')
-  removedCol = db.collection('removed_products')
-  auditCol = db.collection('audit_logs')
-  adminSessionsCol = db.collection('admin_sessions')
-
-  await stockCol.createIndex({ sku: 1, size: 1 }, { unique: true })
-  await ordersCol.createIndex({ id: 1 }, { unique: true })
-  await ordersCol.createIndex({ token: 1 })
-  await db.collection('members').createIndex({ uid: 1 }, { unique: true })
-  await db.collection('members').createIndex({ phone: 1 }, { unique: true })
-  await db.collection('logins').createIndex({ sid: 1 }, { unique: true })
-  await db.collection('favourites').createIndex({ uid: 1, item: 1 }, { unique: true })
-  await customCol.createIndex({ idx: 1 }, { unique: true })
-  await customCol.createIndex({ sku: 1 }, { unique: true })
-  await overridesCol.createIndex({ idx: 1 }, { unique: true })
-  await removedCol.createIndex({ idx: 1 }, { unique: true })
-  await adminSessionsCol.createIndex({ sid: 1 }, { unique: true })
-  await auditCol.createIndex({ ts: -1 })
-
+  await initSchema()
   await syncCatalogFromDb()
   await syncRemovedFromDb()
 
-  const stockSeed = []
+  const skus = []
+  const sizes = []
+  const qtys = []
   for (let i = 0; i < catalog.names.length; i++) {
     if (!catalog.names[i]) continue
     for (const size of catalog.sizes(i)) {
-      stockSeed.push({
-        updateOne: {
-          filter: { sku: catalog.sku(i), size },
-          update: { $setOnInsert: { sku: catalog.sku(i), size, qty: 10 } },
-          upsert: true,
-        },
-      })
+      skus.push(catalog.sku(i))
+      sizes.push(size)
+      qtys.push(10)
     }
   }
-  if (stockSeed.length) await stockCol.bulkWrite(stockSeed)
+  if (skus.length) {
+    await pool.query(
+      `INSERT INTO stock (sku, size, qty)
+       SELECT * FROM UNNEST($1::text[], $2::text[], $3::int[])
+       ON CONFLICT (sku, size) DO NOTHING`,
+      [skus, sizes, qtys]
+    )
+  }
 
-  members = require('./members.cjs')(db, catalog, audit, (uid) => rateLimit(passwordAttempts, uid, 5, 900000))
-  renderer = require('./render.cjs')(catalog, getRemovedSet, hostPort, customImageMap)
+  members = require('./members.cjs')(pool, catalog, audit, (uid) => rateLimit(passwordAttempts, uid, 5, 900000))
+  renderer = require('./render.cjs')(catalog, getRemovedSet, hostPort, customImageMap, pool)
 
   if (online) {
     setInterval(async () => {
       try {
-        const rows = await ordersCol.find({}).toArray()
+        const { rows } = await pool.query("SELECT * FROM orders WHERE status = 'Awaiting payment'")
         for (const row of rows) {
-          const order = JSON.parse(row.body)
-          if (order.status === 'Awaiting payment') await sync(order).catch(() => {})
+          await sync(rowToOrder(row)).catch(() => {})
         }
       } catch {}
     }, 120000).unref()
   }
 
   app.listen(port, '127.0.0.1', () => {
-    console.log('OFFHOUR http://127.0.0.1:' + port + '   MongoDB: ' + MONGODB_URI + MONGODB_DB)
+    const safeUrl = DATABASE_URL.replace(/:([^:@]+)@/, ':****@')
+    console.log('OFFHOUR http://127.0.0.1:' + port + '   PostgreSQL: ' + safeUrl)
   })
 
   if (previewPort) {

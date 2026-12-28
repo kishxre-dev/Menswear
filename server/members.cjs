@@ -1,50 +1,53 @@
 const { randomBytes, scrypt, timingSafeEqual } = require('node:crypto')
 const derive = require('node:util').promisify(scrypt)
 
-module.exports = (db, catalog, audit = () => {}) => {
-  const membersCol = db.collection('members')
-  const loginsCol = db.collection('logins')
-  const favCol = db.collection('favourites')
-  const ordersCol = db.collection('orders')
+module.exports = (pool, catalog, audit = () => {}) => {
   const attempts = new Map()
 
   async function identify(req) {
     const sid = (req.headers.cookie || '').match(/(?:^|; *)oh_session=([a-f0-9]{64})(?:;|$)/)?.[1] || ''
     if (!sid) return { sid: '', uid: undefined }
-    const row = await loginsCol.findOne({ sid, expires: { $gt: Date.now() } })
-    return { sid, uid: row?.uid }
+    const { rows } = await pool.query('SELECT uid FROM logins WHERE sid = $1 AND expires > $2', [sid, Date.now()])
+    return { sid, uid: rows[0]?.uid }
   }
 
   async function saved(uid) {
     if (!uid) return []
-    const rows = await favCol.find({ uid }).toArray()
+    const { rows } = await pool.query('SELECT item FROM favourites WHERE uid = $1 ORDER BY item ASC', [uid])
     return rows.map((x) => x.item)
   }
 
   async function phone(uid) {
     if (!uid) return ''
-    const row = await membersCol.findOne({ uid }, { projection: { phone: 1 } })
-    return row?.phone || ''
+    const { rows } = await pool.query('SELECT phone FROM members WHERE uid = $1', [uid])
+    return rows[0]?.phone || ''
   }
 
   async function email(uid) {
     if (!uid) return ''
-    const row = await membersCol.findOne({ uid }, { projection: { email: 1 } })
-    return row?.email || ''
+    const { rows } = await pool.query('SELECT email FROM members WHERE uid = $1', [uid])
+    return rows[0]?.email || ''
   }
 
   async function profile(uid) {
     if (!uid) {
       return { name: '', email: '', phone: '', addresses: [], activeAddress: 0, wallet: { method: 'COD', upi: '' } }
     }
-    const row = await membersCol.findOne({ uid }, { projection: { _id: 0, salt: 0, digest: 0 } })
+    const { rows } = await pool.query(
+      'SELECT name, email, phone, addresses, active_address, wallet FROM members WHERE uid = $1',
+      [uid]
+    )
+    const row = rows[0]
     return {
       name: row?.name || '',
       email: row?.email || '',
       phone: row?.phone || '',
       addresses: Array.isArray(row?.addresses) ? row.addresses : [],
-      activeAddress: Number.isInteger(row?.activeAddress) ? row.activeAddress : 0,
-      wallet: row?.wallet && typeof row.wallet === 'object' ? { method: row.wallet.method || 'COD', upi: row.wallet.upi || '' } : { method: 'COD', upi: '' },
+      activeAddress: Number.isInteger(row?.active_address) ? row.active_address : 0,
+      wallet:
+        row?.wallet && typeof row.wallet === 'object'
+          ? { method: row.wallet.method || 'COD', upi: row.wallet.upi || '' }
+          : { method: 'COD', upi: '' },
     }
   }
 
@@ -69,7 +72,7 @@ module.exports = (db, catalog, audit = () => {}) => {
       )
 
     if (path === '/api/logout') {
-      if (sid) await loginsCol.deleteOne({ sid })
+      if (sid) await pool.query('DELETE FROM logins WHERE sid = $1', [sid])
       cookie('', 0)
       if (uid) audit(uid, 'member.logout', 'session')
       return {}
@@ -79,21 +82,34 @@ module.exports = (db, catalog, audit = () => {}) => {
       if (!uid) throw authError('Please sign in again.', 401)
       if (!Number.isInteger(d.item) || !catalog.names[d.item]) throw authError('Unknown product', 400)
       if (d.save) {
-        await favCol.updateOne({ uid, item: d.item }, { $setOnInsert: { uid, item: d.item } }, { upsert: true })
+        await pool.query(
+          'INSERT INTO favourites (uid, item) VALUES ($1, $2) ON CONFLICT (uid, item) DO NOTHING',
+          [uid, d.item]
+        )
       } else {
-        await favCol.deleteOne({ uid, item: d.item })
+        await pool.query('DELETE FROM favourites WHERE uid = $1 AND item = $2', [uid, d.item])
       }
       return saved(uid)
     }
 
     if (path === '/api/profile') {
       if (!uid) throw authError('Please sign in again.', 401)
-      const update = {}
-      if (typeof d.name === 'string') update.name = d.name.trim().slice(0, 80)
+      const sets = []
+      const values = []
+      const changed = []
+      let idx = 1
+
+      if (typeof d.name === 'string') {
+        sets.push(`name = $${idx++}`)
+        values.push(d.name.trim().slice(0, 80))
+        changed.push('name')
+      }
       if (typeof d.email === 'string') {
         const em = d.email.trim().slice(0, 120)
         if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw authError('Enter a valid email address.', 400)
-        update.email = em
+        sets.push(`email = $${idx++}`)
+        values.push(em)
+        changed.push('email')
       }
       if (Array.isArray(d.addresses)) {
         const cleanAddrs = []
@@ -107,24 +123,38 @@ module.exports = (db, catalog, audit = () => {}) => {
             state: String(a.state || '').trim().slice(0, 80),
             pin: String(a.pin || '').trim().slice(0, 10),
           }
-          if (!entry.name || !/^[6-9]\d{9}$/.test(entry.phone) || !entry.address || !entry.city || !entry.state || !/^[1-9]\d{5}$/.test(entry.pin)) {
+          if (
+            !entry.name ||
+            !/^[6-9]\d{9}$/.test(entry.phone) ||
+            !entry.address ||
+            !entry.city ||
+            !entry.state ||
+            !/^[1-9]\d{5}$/.test(entry.pin)
+          ) {
             throw authError('Check delivery address details.', 400)
           }
           cleanAddrs.push(entry)
         }
-        update.addresses = cleanAddrs
+        sets.push(`addresses = $${idx++}::jsonb`)
+        values.push(JSON.stringify(cleanAddrs))
+        changed.push('addresses')
       }
       if (Number.isInteger(d.activeAddress) && d.activeAddress >= 0) {
-        update.activeAddress = d.activeAddress
+        sets.push(`active_address = $${idx++}`)
+        values.push(d.activeAddress)
+        changed.push('activeAddress')
       }
       if (d.wallet && typeof d.wallet === 'object') {
         const method = ['COD', 'Online', 'UPI'].includes(d.wallet.method) ? d.wallet.method : 'COD'
         const upi = String(d.wallet.upi || '').trim().slice(0, 80)
-        update.wallet = { method, upi }
+        sets.push(`wallet = $${idx++}::jsonb`)
+        values.push(JSON.stringify({ method, upi }))
+        changed.push('wallet')
       }
-      if (Object.keys(update).length) {
-        await membersCol.updateOne({ uid }, { $set: update })
-        audit(uid, 'member.profile_update', Object.keys(update).join(','))
+      if (sets.length) {
+        values.push(uid)
+        await pool.query(`UPDATE members SET ${sets.join(', ')} WHERE uid = $${idx}`, values)
+        audit(uid, 'member.profile_update', changed.join(','))
       }
       return profile(uid)
     }
@@ -140,7 +170,8 @@ module.exports = (db, catalog, audit = () => {}) => {
       ) {
         throw authError('New password must be 8–128 characters.', 400)
       }
-      const user = await membersCol.findOne({ uid })
+      const { rows } = await pool.query('SELECT salt, digest FROM members WHERE uid = $1', [uid])
+      const user = rows[0]
       if (!user) throw authError('Please sign in again.', 401)
       const curDigest = await derive(currentPassword, user.salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
       if (!timingSafeEqual(toBuffer(user.digest), curDigest)) {
@@ -149,7 +180,7 @@ module.exports = (db, catalog, audit = () => {}) => {
       }
       const nextSalt = randomBytes(16).toString('hex')
       const nextDigest = await derive(newPassword, nextSalt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
-      await membersCol.updateOne({ uid }, { $set: { salt: nextSalt, digest: nextDigest } })
+      await pool.query('UPDATE members SET salt = $1, digest = $2 WHERE uid = $3', [nextSalt, nextDigest, uid])
       audit(uid, 'member.password_change', 'account')
       return { ok: true }
     }
@@ -171,7 +202,8 @@ module.exports = (db, catalog, audit = () => {}) => {
     attempts.set(userPhone, rate)
     if (++rate.n > 8) throw authError('Try again in five minutes.', 429)
 
-    const user = await membersCol.findOne({ phone: userPhone })
+    const { rows: userRows } = await pool.query('SELECT uid, salt, digest FROM members WHERE phone = $1', [userPhone])
+    const user = userRows[0]
     const salt = user?.salt || randomBytes(16).toString('hex')
     const digest = await derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
     let account = user?.uid
@@ -179,9 +211,14 @@ module.exports = (db, catalog, audit = () => {}) => {
     if (path === '/api/register') {
       account = randomBytes(20).toString('hex')
       try {
-        await membersCol.insertOne({ uid: account, phone: userPhone, salt, digest })
+        await pool.query('INSERT INTO members (uid, phone, salt, digest) VALUES ($1, $2, $3, $4)', [
+          account,
+          userPhone,
+          salt,
+          digest,
+        ])
       } catch (err) {
-        if (err?.code === 11000) throw authError('Number already registered. Log in instead.', 409)
+        if (err?.code === '23505') throw authError('Number already registered. Log in instead.', 409)
         throw err
       }
       audit(account, 'member.register', userPhone)
@@ -195,24 +232,19 @@ module.exports = (db, catalog, audit = () => {}) => {
     if (Array.isArray(d.wishlist)) {
       const items = [...new Set(d.wishlist)].filter((item) => Number.isInteger(item) && catalog.names[item])
       if (items.length) {
-        await favCol.bulkWrite(
-          items.map((item) => ({
-            updateOne: {
-              filter: { uid: account, item },
-              update: { $setOnInsert: { uid: account, item } },
-              upsert: true,
-            },
-          }))
+        await pool.query(
+          'INSERT INTO favourites (uid, item) SELECT $1, UNNEST($2::int[]) ON CONFLICT (uid, item) DO NOTHING',
+          [account, items]
         )
       }
     }
 
     attempts.delete(userPhone)
     const fresh = randomBytes(32).toString('hex')
-    await loginsCol.deleteMany({ $or: [{ sid }, { expires: { $lte: now } }] })
-    await loginsCol.insertOne({ sid: fresh, uid: account, expires: now + 604800000 })
+    await pool.query('DELETE FROM logins WHERE sid = $1 OR expires <= $2', [sid || '', now])
+    await pool.query('INSERT INTO logins (sid, uid, expires) VALUES ($1, $2, $3)', [fresh, account, now + 604800000])
     if (d.claim === true && typeof d.token === 'string' && /^[-0-9a-f]{36}$/.test(d.token)) {
-      await ordersCol.updateMany({ token: d.token }, { $set: { token: account } })
+      await pool.query('UPDATE orders SET token = $1 WHERE token = $2', [account, d.token])
     }
     cookie(fresh, 604800)
     return { ok: true }
