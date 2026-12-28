@@ -1,4 +1,4 @@
-data/
+/data/
 .env*
 *.log
 node_modules/
