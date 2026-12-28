@@ -513,7 +513,7 @@ function localStockFallback() {
   const stock = []
   for (let i = 0; i < names.length; i++) {
     if (!names[i] || removedProducts.has(i)) continue
-    for (const size of sizes(i)) {
+    for (const size of getSizes(i)) {
       stock.push({ sku: sku(i), size, qty: 10 })
     }
   }
