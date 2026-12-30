@@ -7,204 +7,56 @@ const path = require('node:path')
 const { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } = require('node:crypto')
 const catalog = require('./catalog.cjs')
 const { pool, DATABASE_URL, withTransaction, initSchema } = require('./db.cjs')
+const { httpError, rateLimit, createAuthMiddleware } = require('./middleware/auth.cjs')
+const { createCatalogService } = require('./services/catalogService.cjs')
 
 process.chdir(path.resolve(__dirname, '..'))
 fs.mkdirSync('data', { recursive: true })
 
 let members
 let renderer
-
-function httpError(message, status = 400) {
-  const e = Error(message)
-  e.status = status
-  return e
-}
+let auth
 
 const adminAttempts = new Map()
 const checkoutAttempts = new Map()
 const passwordAttempts = new Map()
 
-function audit(actor, action, target, outcome = 'success') {
-  pool
-    .query('INSERT INTO audit_logs (actor, action, target, outcome) VALUES ($1, $2, $3, $4)', [
-      actor,
-      action,
-      target,
-      outcome,
-    ])
-    .catch(() => {})
-}
+const audit = (...args) => auth?.audit(...args)
+const verifyAdminKey = (input) => auth.verifyAdminKey(input)
+const identifyAdmin = (req) => auth.identifyAdmin(req)
+const setAdminCookie = (res, value, maxAge) => auth.setAdminCookie(res, value, maxAge)
+const requireAdmin = (req) => auth.requireAdmin(req)
 
-function rateLimit(map, key, max, windowMs) {
-  const now = Date.now()
-  for (const [id, times] of map) {
-    if (times.at(-1) <= now - windowMs) map.delete(id)
-  }
-  const recent = (map.get(key) || []).filter((time) => time > now - windowMs)
-  if (recent.length >= max) {
-    const seconds = Math.ceil((recent[0] + windowMs - now) / 1000)
-    const error = httpError('Too many attempts. Try again in ' + seconds + ' seconds.', 429)
-    error.retryAfter = seconds
-    throw error
-  }
-  recent.push(now)
-  map.set(key, recent)
-}
+const catalogSvc = createCatalogService({ pool, catalog })
+const {
+  builtIn,
+  customImageMap,
+  customGalleryMap,
+  customColorMap,
+  customMetaMap,
+  getRemovedSet,
+  syncRemovedFromDb,
+  syncCatalogFromDb,
+  publicCatalog,
+  saveDataUrlImage,
+  resolveGalleryInput,
+} = catalogSvc
 
-const sha256 = (s) => createHash('sha256').update(String(s)).digest()
-
-function verifyAdminKey(input) {
-  if (typeof input !== 'string' || !input) return false
-  return timingSafeEqual(sha256(input), sha256(admin))
-}
-
-async function identifyAdmin(req) {
-  const sid = (req.headers.cookie || '').match(/(?:^|; *)oh_admin_session=([a-f0-9]{64})(?:;|$)/)?.[1] || ''
-  if (!sid) return { sid: '', authenticated: false }
-  const { rows } = await pool.query('SELECT sid FROM admin_sessions WHERE sid = $1 AND expires > $2', [sid, Date.now()])
-  return { sid, authenticated: rows.length > 0 }
-}
-
-function setAdminCookie(res, value, maxAge) {
-  const prev = res.getHeader('Set-Cookie')
-  const cookie =
-    'oh_admin_session=' +
-    value +
-    '; HttpOnly; Path=/; SameSite=Strict; Max-Age=' +
-    maxAge +
-    (process.env.PUBLIC_URL ? '; Secure' : '')
-  if (!prev) res.setHeader('Set-Cookie', cookie)
-  else if (Array.isArray(prev)) res.setHeader('Set-Cookie', [...prev, cookie])
-  else res.setHeader('Set-Cookie', [prev, cookie])
-}
-
-async function requireAdmin(req) {
-  const { authenticated } = await identifyAdmin(req)
-  if (!authenticated) throw httpError('Admin session expired. Please sign in again.', 401)
-}
-
-const builtIn = {
-  count: catalog.names.length,
-  names: [...catalog.names],
-  prices: [...catalog.prices],
-  mrp: [...catalog.mrp],
-  types: [...catalog.types],
-  tones: [...catalog.tones],
-  cuts: [...catalog.cuts],
-  descriptions: [...catalog.descriptions],
-  sizes: catalog.sizes,
-}
-const customSizeMap = new Map()
-const customImageMap = new Map()
-const customGalleryMap = new Map()
-const customColorMap = new Map()
-let removedSet = new Set()
-
-catalog.sizes = (i) => customSizeMap.get(i) || builtIn.sizes(i)
-const getRemovedSet = () => removedSet
-
-async function syncRemovedFromDb() {
-  const { rows } = await pool.query('SELECT idx FROM removed_products')
-  removedSet = new Set(rows.map((r) => r.idx))
-}
-
-async function syncCatalogFromDb() {
-  catalog.names.length = 0
-  catalog.prices.length = 0
-  catalog.mrp.length = 0
-  catalog.types.length = 0
-  catalog.tones.length = 0
-  catalog.cuts.length = 0
-  catalog.descriptions.length = 0
-  customSizeMap.clear()
-  customImageMap.clear()
-  customGalleryMap.clear()
-  customColorMap.clear()
-
-  catalog.names.push(...builtIn.names)
-  catalog.prices.push(...builtIn.prices)
-  catalog.mrp.push(...builtIn.mrp)
-  catalog.types.push(...builtIn.types)
-  catalog.tones.push(...builtIn.tones)
-  catalog.cuts.push(...builtIn.cuts)
-  catalog.descriptions.push(...builtIn.descriptions)
-
-  const { rows: customs } = await pool.query('SELECT idx, data FROM custom_products ORDER BY idx ASC')
-  for (const row of customs) {
-    const p = row.data
-    catalog.names[row.idx] = p.name
-    catalog.prices[row.idx] = p.price
-    catalog.mrp[row.idx] = p.mrp
-    catalog.types[row.idx] = p.type
-    catalog.tones[row.idx] = p.tone
-    catalog.cuts[row.idx] = p.cut
-    catalog.descriptions[row.idx] = p.description
-    if (Array.isArray(p.sizes) && p.sizes.length) customSizeMap.set(row.idx, p.sizes)
-    if (p.imageUrl) customImageMap.set(row.idx, p.imageUrl)
-    if (Array.isArray(p.gallery) && p.gallery.length) customGalleryMap.set(row.idx, p.gallery)
-    if (p.color) customColorMap.set(row.idx, p.color)
-  }
-
-  const { rows: overrides } = await pool.query('SELECT idx, data FROM product_overrides')
-  for (const row of overrides) {
-    if (catalog.names[row.idx] === undefined) continue
-    const ov = row.data
-    if (ov.name) catalog.names[row.idx] = ov.name
-    if (Number.isInteger(ov.price)) catalog.prices[row.idx] = ov.price
-    if (Number.isInteger(ov.mrp)) catalog.mrp[row.idx] = ov.mrp
-    if (ov.type) catalog.types[row.idx] = ov.type
-    if (ov.tone) catalog.tones[row.idx] = ov.tone
-    if (ov.cut) catalog.cuts[row.idx] = ov.cut
-    if (ov.description) catalog.descriptions[row.idx] = ov.description
-    if (ov.imageUrl) customImageMap.set(row.idx, ov.imageUrl)
-    if (Array.isArray(ov.gallery) && ov.gallery.length) customGalleryMap.set(row.idx, ov.gallery)
-    if (ov.color) customColorMap.set(row.idx, ov.color)
-  }
-}
-
-const GALLERY_SLOTS = [
-  ['model', 'On model'],
-  ['model2', 'On model — full length'],
-  ['model3', 'On model — back'],
-  ['model4', 'On model — seated'],
-  ['front', 'Front'],
-  ['back', 'Back'],
-  ['detail', 'Detail'],
+const DEFAULT_OUTFITS = [
+  { idx: 0, title: 'Last Train', items: [0, 6] },
+  { idx: 1, title: 'Concrete', items: [1, 7] },
+  { idx: 2, title: 'Daybreak', items: [2, 8] },
+  { idx: 3, title: 'Red Line', items: [3, 9] },
+  { idx: 4, title: 'Midnight', items: [4, 10] },
+  { idx: 5, title: 'Coast', items: [5, 11] },
+  { idx: 6, title: 'Pier Walk', items: [12, 10] },
+  { idx: 7, title: 'After Hours', items: [13, 6] },
+  { idx: 8, title: 'Green Room', items: [14, 8] },
+  { idx: 9, title: 'Pulse', items: [15, 6] },
+  { idx: 10, title: 'Wine Hour', items: [17, 8] },
 ]
 
-function saveDataUrlImage(skuCode, dataUrl, slot = 'front') {
-  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return ''
-  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/)
-  if (!match) throw Error('Image must be PNG, JPG, or WebP')
-  const buf = Buffer.from(match[2], 'base64')
-  if (buf.length > 4 * 1024 * 1024) throw Error('Each image must be under 4 MB')
-  const safeSlot = String(slot).replace(/[^a-z0-9]/gi, '').toLowerCase() || 'front'
-  const ext = match[1] === 'webp' ? 'webp' : match[1] === 'png' ? 'png' : 'jpg'
-  const filename = `custom-${skuCode}-${safeSlot}.${ext}`
-  fs.writeFileSync(path.join('public/images', filename), buf)
-  return `/images/${filename}?v=${Date.now()}`
-}
-
-function resolveGalleryInput(skuCode, imagesInput, fallbackUrl = '') {
-  const gallery = []
-  if (imagesInput && typeof imagesInput === 'object') {
-    for (const [slot, label] of GALLERY_SLOTS) {
-      const val = imagesInput[slot]
-      if (!val || typeof val !== 'string') continue
-      let url = ''
-      if (val.startsWith('data:image/')) url = saveDataUrlImage(skuCode, val, slot)
-      else if (/^(\/|https:\/\/)/.test(val.trim())) url = val.trim()
-      if (url) gallery.push({ slot, label, url })
-    }
-  }
-  if (!gallery.length && fallbackUrl && /^(\/|https:\/\/)/.test(fallbackUrl.trim())) {
-    gallery.push({ slot: 'front', label: 'Product', url: fallbackUrl.trim() })
-  }
-  const primaryFront = gallery.find((g) => g.slot === 'front')?.url || gallery[0]?.url || ''
-  return { gallery, imageUrl: primaryFront }
-}
-
-function buildAdminSnapshot(orders, stock) {
+function buildAdminSnapshot(orders, stock, { customers = [], bestSellers = [], salesOverview = [], variantStock = [], outfits = [] } = {}) {
   const removed = getRemovedSet()
   const products = []
   for (let i = 0; i < catalog.names.length; i++) {
@@ -212,18 +64,34 @@ function buildAdminSnapshot(orders, stock) {
     const s = catalog.sku(i)
     const sizeRows = stock.filter((x) => x.sku === s)
     const totalStock = sizeRows.reduce((sum, x) => sum + x.qty, 0)
+    const sizeStock = Object.fromEntries(sizeRows.map((x) => [x.size, x.qty]))
+    const meta = customMetaMap.get(i) || {}
+    const price = catalog.prices[i]
+    const mrpVal = catalog.mrp[i]
+    const discount = mrpVal > price ? Math.round(((mrpVal - price) / mrpVal) * 100) : 0
+    const status = removed.has(i) ? 'archived' : meta.status || 'published'
     products.push({
       idx: i,
       sku: s,
       name: catalog.names[i],
-      price: catalog.prices[i],
-      mrp: catalog.mrp[i],
+      price,
+      mrp: mrpVal,
+      discount,
       type: catalog.types[i],
+      subcategory: meta.subcategory || '',
+      sleeve: meta.sleeve || '',
+      fabric: meta.fabric || '',
+      collar: meta.collar || '',
+      brand: meta.brand || 'OFFHOUR',
       tone: catalog.tones[i],
       cut: catalog.cuts[i],
       description: catalog.descriptions[i],
       color: customColorMap.get(i) || '',
+      colors: Array.isArray(meta.colors) && meta.colors.length ? meta.colors : customColorMap.get(i) ? [customColorMap.get(i)] : [],
       sizes: catalog.sizes(i),
+      sizeStock,
+      status,
+      featured: Boolean(meta.featured),
       imageUrl: customImageMap.get(i) || '',
       gallery: customGalleryMap.get(i) || [],
       isCustom: i >= builtIn.count,
@@ -234,14 +102,17 @@ function buildAdminSnapshot(orders, stock) {
   const activeOrders = orders.filter((o) => o.status !== 'Cancelled')
   const stats = {
     totalOrders: orders.length,
-    pendingOrders: orders.filter((o) => ['Confirmed', 'Packed', 'Awaiting payment'].includes(o.status)).length,
+    pendingOrders: orders.filter((o) => ['Pending', 'Confirmed', 'Processing', 'Packed', 'Awaiting payment'].includes(o.status)).length,
     deliveredOrders: orders.filter((o) => o.status === 'Delivered').length,
     revenue: activeOrders.reduce((sum, o) => sum + (o.total || 0), 0),
-    activeProducts: products.filter((p) => !p.removed).length,
-    removedProducts: products.filter((p) => p.removed).length,
-    lowStockCount: stock.filter((x) => x.qty <= 3).length,
+    activeProducts: products.filter((p) => !p.removed && p.status === 'published').length,
+    totalProducts: products.length,
+    removedProducts: products.filter((p) => p.removed || p.status !== 'published').length,
+    totalCustomers: customers.length,
+    lowStockCount: stock.filter((x) => x.qty > 0 && x.qty <= 3).length,
+    outOfStockCount: stock.filter((x) => x.qty === 0).length,
   }
-  return { orders, stock, products, stats }
+  return { orders, stock, variantStock, products, outfits, customers, bestSellers, salesOverview, stats }
 }
 
 if (!process.env.OFFHOUR_ADMIN && !fs.existsSync('data/admin-key.txt')) {
@@ -401,18 +272,43 @@ async function api(apiPath, data, req, res) {
     await requireAdmin(req)
     if (apiPath.endsWith('/stock')) {
       if (!Number.isInteger(data.qty) || data.qty < 0 || data.qty > 99999) throw Error('Invalid stock count')
-      const upd = await pool.query(
-        'UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3 AND qty = $4',
-        [data.qty, data.sku, data.size, data.old]
-      )
-      if (!upd.rowCount) throw Error('Stock changed. Refresh first.')
+      if (data.color) {
+        await withTransaction(async (client) => {
+          await client.query(
+            `INSERT INTO variant_stock (sku, color, size, qty) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (sku, color, size) DO UPDATE SET qty = EXCLUDED.qty`,
+            [data.sku, String(data.color), data.size, data.qty]
+          )
+          const { rows: sumRows } = await client.query(
+            'SELECT COALESCE(SUM(qty), 0)::int AS total FROM variant_stock WHERE sku = $1 AND size = $2',
+            [data.sku, data.size]
+          )
+          await client.query('UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3', [
+            sumRows[0].total,
+            data.sku,
+            data.size,
+          ])
+        })
+      } else {
+        const upd = await pool.query(
+          'UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3 AND qty = $4',
+          [data.qty, data.sku, data.size, data.old]
+        )
+        if (!upd.rowCount) throw Error('Stock changed. Refresh first.')
+      }
       audit('admin', 'stock.update', data.sku)
     }
     if (apiPath.endsWith('/status')) {
       const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1', [data.id])
       if (!rows.length) throw Error('Order not found')
       const order = rowToOrder(rows[0])
-      const allowed = { Confirmed: ['Packed', 'Cancelled'], Packed: ['Shipped', 'Cancelled'], Shipped: ['Delivered'] }
+      const allowed = {
+        Pending: ['Confirmed', 'Processing', 'Shipped', 'Cancelled'],
+        Confirmed: ['Processing', 'Packed', 'Shipped', 'Cancelled'],
+        Processing: ['Shipped', 'Delivered', 'Cancelled'],
+        Packed: ['Shipped', 'Delivered', 'Cancelled'],
+        Shipped: ['Delivered'],
+      }
       if (!allowed[order.status]?.includes(data.status)) throw Error('Refresh the order before updating')
       if (data.status === 'Cancelled') {
         if (order.payment === 'Paid') throw Error('Refund the payment through Razorpay before cancelling')
@@ -426,36 +322,73 @@ async function api(apiPath, data, req, res) {
     }
     if (apiPath.endsWith('/product/add')) {
       const name = String(data.name || '').trim()
-      const price = Number(data.price)
-      const mrpVal = Number(data.mrp || data.price)
+      const price = Math.round(Number(data.price))
+      const mrpVal = Math.round(Number(data.mrp || data.price))
       const type = String(data.type || 'Shirts').trim()
+      const subcategory = String(data.subcategory || '').trim().slice(0, 60)
+      const sleeve = String(data.sleeve || '').trim().slice(0, 60)
+      const fabric = String(data.fabric || '').trim().slice(0, 80)
+      const collar = String(data.collar || '').trim().slice(0, 80)
+      const brand = String(data.brand || 'OFFHOUR').trim().slice(0, 60) || 'OFFHOUR'
       const tone = String(data.tone || '').trim()
       const cut = String(data.cut || 'Relaxed fit').trim()
-      const color = String(data.color || 'Black').trim()
+      const colors = Array.isArray(data.colors)
+        ? [...new Set(data.colors.map((c) => String(c).trim()).filter(Boolean))]
+        : []
+      const color = String(data.color || colors[0] || 'Black').trim()
+      if (!colors.length && color) colors.push(color)
       const description = String(data.description || '').trim()
       const initialStock = Math.max(0, Math.min(9999, Math.floor(Number(data.initialStock ?? 10))))
+      const status = ['published', 'draft', 'archived'].includes(data.status) ? data.status : 'published'
+      const featured = Boolean(data.featured)
       const sizePreset = data.sizePreset || 'tops'
-      const sizes =
-        sizePreset === 'waist'
+      const customSizes = Array.isArray(data.sizes)
+        ? [...new Set(data.sizes.map((s) => String(s).trim()).filter(Boolean))]
+        : []
+      const sizes = customSizes.length
+        ? customSizes
+        : sizePreset === 'waist'
           ? ['28', '30', '32', '34', '36']
           : sizePreset === 'onesize'
             ? ['One size']
             : ['S', 'M', 'L', 'XL', 'XXL']
 
       if (!name || name.length > 80) throw Error('Enter a valid product name (max 80 chars)')
-      if (!Number.isInteger(price) || price < 1 || price > 999999) throw Error('Enter a valid price in INR')
-      if (!Number.isInteger(mrpVal) || mrpVal < price || mrpVal > 999999) throw Error('MRP must be equal to or greater than price')
+      if (!Number.isInteger(price) || price < 1 || price > 999999) throw Error('Enter a valid selling price in INR')
+      if (!Number.isInteger(mrpVal) || mrpVal < price || mrpVal > 999999) throw Error('Original price must be equal to or greater than selling price')
       if (!tone) throw Error('Enter a colour tone')
       if (!description) throw Error('Enter a product description')
 
       const nextIdx = Math.max(catalog.names.length, builtIn.count)
       const newSku = catalog.sku(nextIdx)
-      const { gallery, imageUrl } = resolveGalleryInput(
+      const { gallery, imageUrl } = await resolveGalleryInput(
         newSku,
         data.images,
-        data.imageData ? saveDataUrlImage(newSku, data.imageData, 'front') : data.imageUrl || ''
+        data.imageData ? await saveDataUrlImage(newSku, data.imageData, 'front') : data.imageUrl || '',
+        data.extraImages
       )
-      const record = { name, price, mrp: mrpVal, type, tone, cut, color, description, sizes, imageUrl, gallery }
+      const record = {
+        name,
+        price,
+        mrp: mrpVal,
+        type,
+        subcategory,
+        sleeve,
+        fabric,
+        collar,
+        brand,
+        tone,
+        cut,
+        color,
+        colors,
+        description,
+        sizes,
+        status,
+        featured,
+        imageUrl,
+        gallery,
+      }
+      const sizeStock = data.sizeStock && typeof data.sizeStock === 'object' ? data.sizeStock : {}
       await withTransaction(async (client) => {
         await client.query('INSERT INTO custom_products (idx, sku, data) VALUES ($1, $2, $3::jsonb)', [
           nextIdx,
@@ -463,14 +396,26 @@ async function api(apiPath, data, req, res) {
           JSON.stringify(record),
         ])
         for (const sz of sizes) {
+          const qty = Number.isFinite(Number(sizeStock[sz]))
+            ? Math.max(0, Math.min(99999, Math.floor(Number(sizeStock[sz]))))
+            : initialStock
           await client.query(
             `INSERT INTO stock (sku, size, qty) VALUES ($1, $2, $3)
              ON CONFLICT (sku, size) DO UPDATE SET qty = EXCLUDED.qty`,
-            [newSku, sz, initialStock]
+            [newSku, sz, qty]
           )
+          await client.query(
+            `INSERT INTO variant_stock (sku, color, size, qty) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (sku, color, size) DO UPDATE SET qty = EXCLUDED.qty`,
+            [newSku, color, sz, qty]
+          )
+        }
+        if (status === 'archived') {
+          await client.query('INSERT INTO removed_products (idx) VALUES ($1) ON CONFLICT (idx) DO NOTHING', [nextIdx])
         }
       })
       await syncCatalogFromDb()
+      await syncRemovedFromDb()
       audit('admin', 'product.create', newSku)
     }
     if (apiPath.endsWith('/product/update')) {
@@ -479,39 +424,92 @@ async function api(apiPath, data, req, res) {
       const ov = {}
       if (typeof data.name === 'string' && data.name.trim()) ov.name = data.name.trim().slice(0, 80)
       if (data.price !== undefined) {
-        const p = Number(data.price)
-        if (!Number.isInteger(p) || p < 1 || p > 999999) throw Error('Invalid price')
+        const p = Math.round(Number(data.price))
+        if (!Number.isInteger(p) || p < 1 || p > 999999) throw Error('Invalid selling price')
         ov.price = p
       }
       if (data.mrp !== undefined) {
-        const m = Number(data.mrp)
+        const m = Math.round(Number(data.mrp))
         const minP = ov.price ?? catalog.prices[idx]
-        if (!Number.isInteger(m) || m < minP || m > 999999) throw Error('MRP must be >= price')
+        if (!Number.isInteger(m) || m < minP || m > 999999) throw Error('Original price must be >= selling price')
         ov.mrp = m
       }
       if (typeof data.type === 'string' && data.type.trim()) ov.type = data.type.trim()
+      if (typeof data.subcategory === 'string') ov.subcategory = data.subcategory.trim().slice(0, 60)
+      if (typeof data.sleeve === 'string') ov.sleeve = data.sleeve.trim().slice(0, 60)
+      if (typeof data.fabric === 'string') ov.fabric = data.fabric.trim().slice(0, 80)
+      if (typeof data.collar === 'string') ov.collar = data.collar.trim().slice(0, 80)
+      if (typeof data.brand === 'string' && data.brand.trim()) ov.brand = data.brand.trim().slice(0, 60)
       if (typeof data.tone === 'string' && data.tone.trim()) ov.tone = data.tone.trim()
       if (typeof data.cut === 'string' && data.cut.trim()) ov.cut = data.cut.trim()
+      if (Array.isArray(data.colors)) {
+        ov.colors = [...new Set(data.colors.map((c) => String(c).trim()).filter(Boolean))]
+      }
       if (typeof data.color === 'string' && data.color.trim()) ov.color = data.color.trim()
       if (typeof data.description === 'string' && data.description.trim()) ov.description = data.description.trim()
-      if (data.images && typeof data.images === 'object') {
-        const { gallery, imageUrl } = resolveGalleryInput(catalog.sku(idx), data.images)
+      if (Array.isArray(data.sizes) && data.sizes.length) {
+        ov.sizes = [...new Set(data.sizes.map((s) => String(s).trim()).filter(Boolean))]
+      }
+      if (['published', 'draft', 'archived'].includes(data.status)) ov.status = data.status
+      if (data.featured !== undefined) ov.featured = Boolean(data.featured)
+
+      if ((data.images && typeof data.images === 'object') || (Array.isArray(data.extraImages) && data.extraImages.length)) {
+        const { gallery, imageUrl } = await resolveGalleryInput(catalog.sku(idx), data.images, '', data.extraImages)
         if (gallery.length) {
           ov.gallery = gallery
           ov.imageUrl = imageUrl
         }
       } else if (data.imageData) {
-        ov.imageUrl = saveDataUrlImage(catalog.sku(idx), data.imageData, 'front')
+        ov.imageUrl = await saveDataUrlImage(catalog.sku(idx), data.imageData, 'front')
       }
       const { rows } = await pool.query('SELECT data FROM product_overrides WHERE idx = $1', [idx])
       const merged = { ...(rows[0]?.data || {}), ...ov }
-      await pool.query(
-        `INSERT INTO product_overrides (idx, data) VALUES ($1, $2::jsonb)
-         ON CONFLICT (idx) DO UPDATE SET data = EXCLUDED.data`,
-        [idx, JSON.stringify(merged)]
-      )
+      await withTransaction(async (client) => {
+        await client.query(
+          `INSERT INTO product_overrides (idx, data) VALUES ($1, $2::jsonb)
+           ON CONFLICT (idx) DO UPDATE SET data = EXCLUDED.data`,
+          [idx, JSON.stringify(merged)]
+        )
+        if (data.sizeStock && typeof data.sizeStock === 'object') {
+          const skuCode = catalog.sku(idx)
+          for (const [sz, rawQty] of Object.entries(data.sizeStock)) {
+            const qty = Math.max(0, Math.min(99999, Math.floor(Number(rawQty))))
+            if (!Number.isFinite(qty)) continue
+            await client.query(
+              `INSERT INTO stock (sku, size, qty) VALUES ($1, $2, $3)
+               ON CONFLICT (sku, size) DO UPDATE SET qty = EXCLUDED.qty`,
+              [skuCode, sz, qty]
+            )
+          }
+        }
+        if (ov.status === 'archived') {
+          await client.query('INSERT INTO removed_products (idx) VALUES ($1) ON CONFLICT (idx) DO NOTHING', [idx])
+        } else if (ov.status === 'published' || ov.status === 'draft') {
+          await client.query('DELETE FROM removed_products WHERE idx = $1', [idx])
+        }
+      })
       await syncCatalogFromDb()
+      await syncRemovedFromDb()
       audit('admin', 'product.edit', catalog.sku(idx))
+    }
+    if (apiPath.endsWith('/product/delete')) {
+      const idx = Number(data.idx)
+      if (!Number.isInteger(idx) || !catalog.names[idx]) throw Error('Unknown product')
+      const skuCode = catalog.sku(idx)
+      if (idx >= builtIn.count) {
+        await withTransaction(async (client) => {
+          await client.query('DELETE FROM custom_products WHERE idx = $1', [idx])
+          await client.query('DELETE FROM product_overrides WHERE idx = $1', [idx])
+          await client.query('DELETE FROM removed_products WHERE idx = $1', [idx])
+          await client.query('DELETE FROM stock WHERE sku = $1', [skuCode])
+          await client.query('DELETE FROM variant_stock WHERE sku = $1', [skuCode])
+        })
+      } else {
+        await pool.query('INSERT INTO removed_products (idx) VALUES ($1) ON CONFLICT (idx) DO NOTHING', [idx])
+      }
+      await syncCatalogFromDb()
+      await syncRemovedFromDb()
+      audit('admin', 'product.delete', skuCode)
     }
     if (apiPath.endsWith('/product/remove')) {
       const idx = Number(data.idx)
@@ -527,11 +525,118 @@ async function api(apiPath, data, req, res) {
       await syncRemovedFromDb()
       audit('admin', 'product.restore', String(idx))
     }
+    if (apiPath.endsWith('/outfit/add')) {
+      const title = String(data.title || '').trim().slice(0, 80)
+      const items = Array.isArray(data.items) ? data.items.map(Number).filter((i) => Number.isInteger(i) && catalog.names[i]) : []
+      if (!title) throw Error('Enter an outfit title')
+      if (items.length < 2) throw Error('Select at least 2 products for the outfit')
+      const { rows: maxRows } = await pool.query('SELECT COALESCE(MAX(idx), -1)::int AS m FROM outfits')
+      const nextIdx = Math.max(maxRows[0].m + 1, DEFAULT_OUTFITS.length)
+      const imageUrl = data.imageData ? await saveDataUrlImage(`OUTFIT-${nextIdx}`, data.imageData, 'model') : ''
+      const published = data.published !== false
+      await pool.query(
+        'INSERT INTO outfits (idx, title, items, image_url, published, sort_order) VALUES ($1, $2, $3::jsonb, $4, $5, $6)',
+        [nextIdx, title, JSON.stringify(items), imageUrl, published, nextIdx]
+      )
+      audit('admin', 'outfit.create', `OUTFIT-${nextIdx}`)
+    }
+    if (apiPath.endsWith('/outfit/update')) {
+      const idx = Number(data.idx)
+      if (!Number.isInteger(idx) || idx < 0) throw Error('Unknown outfit')
+      const { rows: curRows } = await pool.query('SELECT * FROM outfits WHERE idx = $1', [idx])
+      if (!curRows.length) throw Error('Outfit not found')
+      const cur = curRows[0]
+      const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim().slice(0, 80) : cur.title
+      const items = Array.isArray(data.items)
+        ? data.items.map(Number).filter((i) => Number.isInteger(i) && catalog.names[i])
+        : cur.items
+      if (items.length < 2) throw Error('Select at least 2 products for the outfit')
+      let imageUrl = cur.image_url
+      if (data.resetImage) imageUrl = ''
+      else if (data.imageData) imageUrl = await saveDataUrlImage(`OUTFIT-${idx}`, data.imageData, 'model')
+      const published = data.published !== undefined ? Boolean(data.published) : cur.published
+      await pool.query(
+        'UPDATE outfits SET title = $2, items = $3::jsonb, image_url = $4, published = $5 WHERE idx = $1',
+        [idx, title, JSON.stringify(items), imageUrl, published]
+      )
+      audit('admin', 'outfit.update', `OUTFIT-${idx}`)
+    }
+    if (apiPath.endsWith('/outfit/delete')) {
+      const idx = Number(data.idx)
+      if (!Number.isInteger(idx) || idx < 0) throw Error('Unknown outfit')
+      if (idx >= DEFAULT_OUTFITS.length) {
+        await pool.query('DELETE FROM outfits WHERE idx = $1', [idx])
+      } else {
+        await pool.query('UPDATE outfits SET published = false WHERE idx = $1', [idx])
+      }
+      audit('admin', 'outfit.delete', `OUTFIT-${idx}`)
+    }
     const { rows: orderRows } = await pool.query('SELECT * FROM orders ORDER BY seq DESC')
     const orders = orderRows.map(rowToOrder)
     await Promise.allSettled(orders.filter((x) => x.status === 'Awaiting payment').map(sync))
     const { rows: stock } = await pool.query('SELECT sku, size, qty FROM stock ORDER BY sku, size')
-    return buildAdminSnapshot(orders, stock)
+    const { rows: variantStock } = await pool.query('SELECT sku, color, size, qty FROM variant_stock ORDER BY sku, color, size')
+    const { rows: customerRows } = await pool.query(`
+      SELECT
+        m.uid, m.name, m.email, m.phone, m.role, m.created_at, m.addresses,
+        COUNT(o.id)::int AS total_orders,
+        COALESCE(SUM(CASE WHEN o.status != 'Cancelled' THEN o.total ELSE 0 END), 0)::int AS total_spent
+      FROM members m
+      LEFT JOIN orders o ON o.token = m.uid
+      WHERE m.role != 'admin'
+      GROUP BY m.uid
+      ORDER BY m.created_at DESC
+    `)
+    const { rows: bestSellerRows } = await pool.query(`
+      SELECT
+        (item->>'i')::int AS idx,
+        MAX(item->>'sku') AS sku,
+        MAX(item->>'name') AS name,
+        COUNT(*)::int AS units_sold,
+        COALESCE(SUM((item->>'amount')::int), 0)::int AS revenue
+      FROM orders, jsonb_array_elements(lines) AS item
+      WHERE status != 'Cancelled'
+      GROUP BY (item->>'i')::int
+      ORDER BY units_sold DESC, revenue DESC
+      LIMIT 6
+    `)
+    const { rows: salesRows } = await pool.query(`
+      SELECT
+        TO_CHAR(date AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+        COUNT(*)::int AS orders,
+        COALESCE(SUM(total), 0)::int AS revenue
+      FROM orders
+      WHERE status != 'Cancelled' AND date >= NOW() - INTERVAL '14 days'
+      GROUP BY day
+      ORDER BY day ASC
+    `)
+    const customers = customerRows.map((c) => ({
+      uid: c.uid,
+      name: c.name || 'Member',
+      email: c.email || '',
+      phone: c.phone,
+      createdAt: c.created_at instanceof Date ? c.created_at.toISOString() : c.created_at,
+      addresses: Array.isArray(c.addresses) ? c.addresses : [],
+      totalOrders: c.total_orders,
+      totalSpent: c.total_spent,
+    }))
+    const { rows: outfitRows } = await pool.query('SELECT idx, title, items, image_url, published, sort_order FROM outfits ORDER BY sort_order ASC, idx ASC')
+    const outfits = outfitRows.map((o) => ({
+      idx: o.idx,
+      title: o.title,
+      items: o.items,
+      imageUrl: o.image_url || '',
+      published: o.published,
+      sortOrder: o.sort_order,
+      isCustom: o.idx >= DEFAULT_OUTFITS.length,
+    }))
+    return buildAdminSnapshot(orders, stock, {
+      customers,
+      bestSellers: bestSellerRows,
+      salesOverview: salesRows,
+      variantStock,
+      outfits,
+    })
   }
 
   if (apiPath === '/api/checkout') {
@@ -718,14 +823,6 @@ app.get('/api/bestsellers', async (req, res) => {
   res.set('Cache-Control', 'public, max-age=300').json(rows.map((r) => r.product))
 })
 
-async function publicCatalog() {
-  const removed = [...getRemovedSet()]
-  const { rows: ovRows } = await pool.query('SELECT idx, data FROM product_overrides')
-  const { rows: cuRows } = await pool.query('SELECT idx, data FROM custom_products ORDER BY idx ASC')
-  const overrides = ovRows.map((r) => ({ idx: r.idx, ...r.data }))
-  const customs = cuRows.map((r) => ({ idx: r.idx, ...r.data }))
-  return { builtInCount: builtIn.count, removed, overrides, customs }
-}
 app.get('/api/catalog', async (req, res) => res.json(await publicCatalog()))
 
 app.post(/^\/api\/.+/, async (req, res) => {
@@ -735,7 +832,7 @@ app.post(/^\/api\/.+/, async (req, res) => {
     if (req.headers['content-type'] !== 'application/json' || req.headers.origin !== expectedOrigin) {
       throw Error('Invalid request')
     }
-    const maxBytes = req.path.includes('/product/') ? 24_000_000 : 40_000
+    const maxBytes = req.path.includes('/product/') || req.path.includes('/outfit/') ? 24_000_000 : 40_000
     let body = ''
     req.setEncoding('utf8')
     for await (const chunk of req) {
@@ -854,7 +951,7 @@ if (fs.existsSync(distAssets)) {
   app.use('/assets', express.static(distAssets, { maxAge: '1y', immutable: true }))
 }
 
-app.get('/', async (req, res, next) => {
+app.get(['/', '/admin', /^\/admin\/.*/], async (req, res, next) => {
   try {
     const uid = (await members.identify(req)).uid
     const prof = await members.profile(uid)
@@ -899,7 +996,17 @@ async function start() {
     )
   }
 
+  for (const o of DEFAULT_OUTFITS) {
+    await pool.query(
+      `INSERT INTO outfits (idx, title, items, image_url, published, sort_order)
+       VALUES ($1, $2, $3::jsonb, '', true, $1)
+       ON CONFLICT (idx) DO NOTHING`,
+      [o.idx, o.title, JSON.stringify(o.items)]
+    )
+  }
+
   members = require('./members.cjs')(pool, catalog, audit, (uid) => rateLimit(passwordAttempts, uid, 5, 900000))
+  auth = createAuthMiddleware({ pool, adminKey: admin, members })
   renderer = require('./render.cjs')(catalog, getRemovedSet, hostPort, customImageMap, pool)
 
   if (online) {

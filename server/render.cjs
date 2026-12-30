@@ -44,8 +44,10 @@ module.exports = (c, getRemovedSet, port, images, pool) => {
     },
     async renderPage(req,res) {
       const {urls, ids, categories} = inventory()
-      const q = new URL(req.originalUrl, base).searchParams
-      const page = q.get('page')
+      const parsedUrl = new URL(req.originalUrl, base)
+      const q = parsedUrl.searchParams
+      const isAdminPath = parsedUrl.pathname === '/admin' || parsedUrl.pathname.startsWith('/admin/')
+      const page = isAdminPath ? 'admin' : q.get('page')
       const isFaq = page === 'policies' && q.get('policy') === 'faq'
       const group = q.get('section')
       const groupTitle = group === 'help' ? 'Help' : group === 'consumer' ? 'Consumer Policy' : 'Consumer policies'
@@ -53,7 +55,7 @@ module.exports = (c, getRemovedSet, port, images, pool) => {
         group === 'consumer' ? ['cancellation-returns', 'terms', 'security', 'privacy'] : null
       const policy = page === 'policies' && topics.find(t => t.id === q.get('policy'))
       const category = page === 'shop' ? q.get('category') : null
-      const privatePage = ['checkout','orders','cart','admin'].includes(page) || category === 'Wishlist'
+      const privatePage = isAdminPath || ['checkout','orders','cart','admin'].includes(page) || category === 'Wishlist'
       const i = q.has('product') ? urls.indexOf(productUrl(q.get('product'))) : -1
       if ((page === 'policies' && q.has('policy') && !policy && !isFaq) || (q.has('product') && i < 0) || (!privatePage && page && !['shop','outfits','policies'].includes(page))) {
         return res.status(404).type('html').send('<h1>Page not found</h1><a href="/">OFFHOUR home</a>')

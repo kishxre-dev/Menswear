@@ -184,9 +184,16 @@ export const descriptions = [
 
 export const sets = [[0, 6], [1, 7], [2, 8], [3, 9], [4, 10], [5, 11], [12, 10], [13, 6], [14, 8], [15, 6], [17, 8]]
 export const titles = ['Last Train', 'Concrete', 'Daybreak', 'Red Line', 'Midnight', 'Coast', 'Pier Walk', 'After Hours', 'Green Room', 'Pulse', 'Wine Hour']
-export const outfitImage = i => i < 6
-  ? { file: '/images/runway' + (i < 3 ? 1 : 2) + '.webp', position: (i % 3) * 50 }
-  : { file: i < 9 ? '/images/runway3.webp' : '/images/runway4.webp', position: i < 9 ? (i - 6) * 50 : (i - 9) * 100 }
+export const customOutfitImagesMap = new Map()
+const outfitOriginalIdx = []
+export const outfitImage = (i) => {
+  const custom = customOutfitImagesMap.get(i)
+  if (custom) return { file: custom, position: 50, custom: true }
+  const orig = outfitOriginalIdx[i] ?? i
+  return orig < 6
+    ? { file: '/images/runway' + (orig < 3 ? 1 : 2) + '.webp', position: (orig % 3) * 50 }
+    : { file: orig < 9 ? '/images/runway3.webp' : '/images/runway4.webp', position: orig < 9 ? (orig - 6) * 50 : (orig - 9) * 100 }
+}
 export const waist = ['28', '30', '32', '34', '36']
 export const moodItems = {
   'Weekly Edit': [20, 5, 13, 21, 11, 6],
@@ -304,15 +311,26 @@ export const productImages = {
 
 export const sku = (i) => 'OH-' + String(i + 1).padStart(3, '0')
 export const money = (i) => '₹' + i.toLocaleString('en-IN')
-export const slug = (i) => names[i].toLowerCase().replaceAll(' ', '-')
+export const slug = (i) => (names[i] || '').toLowerCase().replaceAll(' ', '-')
 export const link = (i) => '?product=' + encodeURIComponent(slug(i))
 export const customSizesMap = new Map()
 export const customImagesMap = new Map()
 export const customGalleriesMap = new Map()
+export const customMetaMap = new Map()
 export const removedProducts = new Set()
+let lastCatalogSig = ''
 
 export function applyDynamicCatalog(payload) {
-  if (!payload) return
+  if (!payload) return false
+  const nextSig = JSON.stringify({
+    removed: payload.removed || [],
+    customs: payload.customs || [],
+    overrides: payload.overrides || [],
+    outfits: payload.outfits || [],
+  })
+  const changed = nextSig !== lastCatalogSig
+  lastCatalogSig = nextSig
+
   removedProducts.clear()
   if (Array.isArray(payload.removed)) {
     payload.removed.forEach((idx) => removedProducts.add(idx))
@@ -330,6 +348,16 @@ export function applyDynamicCatalog(payload) {
       if (Array.isArray(p.sizes) && p.sizes.length) customSizesMap.set(p.idx, p.sizes)
       if (p.imageUrl) customImagesMap.set(p.idx, p.imageUrl)
       if (Array.isArray(p.gallery) && p.gallery.length) customGalleriesMap.set(p.idx, p.gallery)
+      customMetaMap.set(p.idx, {
+        brand: p.brand || 'OFFHOUR',
+        subcategory: p.subcategory || '',
+        sleeve: p.sleeve || '',
+        fabric: p.fabric || '',
+        collar: p.collar || '',
+        featured: Boolean(p.featured),
+        colors: Array.isArray(p.colors) ? p.colors : [],
+        status: p.status || 'published',
+      })
     }
   }
   if (Array.isArray(payload.overrides)) {
@@ -343,9 +371,45 @@ export function applyDynamicCatalog(payload) {
       if (ov.cut) cuts[ov.idx] = ov.cut
       if (ov.description) descriptions[ov.idx] = ov.description
       if (ov.color) colors[ov.idx] = ov.color
+      if (Array.isArray(ov.sizes) && ov.sizes.length) customSizesMap.set(ov.idx, ov.sizes)
       if (ov.imageUrl) customImagesMap.set(ov.idx, ov.imageUrl)
       if (Array.isArray(ov.gallery) && ov.gallery.length) customGalleriesMap.set(ov.idx, ov.gallery)
+      const prev = customMetaMap.get(ov.idx) || {}
+      customMetaMap.set(ov.idx, {
+        brand: ov.brand ?? prev.brand ?? 'OFFHOUR',
+        subcategory: ov.subcategory ?? prev.subcategory ?? '',
+        sleeve: ov.sleeve ?? prev.sleeve ?? '',
+        fabric: ov.fabric ?? prev.fabric ?? '',
+        collar: ov.collar ?? prev.collar ?? '',
+        featured: ov.featured !== undefined ? Boolean(ov.featured) : Boolean(prev.featured),
+        colors: Array.isArray(ov.colors) ? ov.colors : prev.colors || [],
+        status: ov.status ?? prev.status ?? 'published',
+      })
     }
+  }
+  if (Array.isArray(payload.outfits) && payload.outfits.length) {
+    sets.length = 0
+    titles.length = 0
+    outfitOriginalIdx.length = 0
+    customOutfitImagesMap.clear()
+    payload.outfits.forEach((o, listIdx) => {
+      sets.push(o.items)
+      titles.push(o.title)
+      outfitOriginalIdx.push(o.idx)
+      if (o.imageUrl) customOutfitImagesMap.set(listIdx, o.imageUrl)
+    })
+  }
+  return changed
+}
+
+export async function refreshCatalog() {
+  try {
+    const res = await fetch('/api/catalog', { cache: 'no-store' })
+    if (!res.ok) return false
+    const data = await res.json()
+    return applyDynamicCatalog(data)
+  } catch {
+    return false
   }
 }
 

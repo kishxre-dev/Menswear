@@ -236,17 +236,21 @@ ${ids.map((i, j) => `<div data-rw-card="${j + 1}">${fitItemHTML(i)}</div>`).join
             <span>Swipe to browse. Tap a model to shop.</span>
           </div>
           <div className="lookTrack" ref={trackRef}>
-            {titles.map((name, i) => (
-              <button
-                key={name}
-                type="button"
-                aria-label={'Shop ' + name}
-                style={{
-                  backgroundImage: `url(${outfitImage(i).file})`,
-                  backgroundPosition: `${outfitImage(i).position}% center`,
-                }}
-              />
-            ))}
+            {titles.map((name, i) => {
+              const img = outfitImage(i)
+              return (
+                <button
+                  key={`${i}-${name}`}
+                  type="button"
+                  aria-label={'Shop ' + name}
+                  style={{
+                    backgroundImage: `url(${img.file})`,
+                    backgroundPosition: img.custom ? 'center bottom' : `${img.position}% center`,
+                    ...(img.custom ? { backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } : {}),
+                  }}
+                />
+              )
+            })}
           </div>
           <div className="lookControls">
             <button type="button" aria-label="Previous outfit">

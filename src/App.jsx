@@ -1,6 +1,6 @@
 import { guestItems, guestKey } from './data/wishlist'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { names, slug, readCart, writeCart } from './data/catalog'
+import { names, slug, readCart, writeCart, refreshCatalog } from './data/catalog'
 import { fitItemHTML, fitStock, bindFit } from './lib/fit'
 import NoticeBar from './components/NoticeBar'
 import Header from './components/Header'
@@ -23,9 +23,11 @@ export default function App({ member }) {
   const [search, setSearch] = useState(() => location.search)
   const params = new URLSearchParams(search)
   const route = params.get('page')
+  const pathname = window.location.pathname
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || route === 'admin'
   const productSlug = params.get('product')?.replaceAll(' ', '-')
   const id = productSlug ? names.findIndex((_, i) => slug(i) === productSlug) : -1
-  const isShop = route === 'shop' || params.has('product')
+  const isShop = !isAdminRoute && (route === 'shop' || params.has('product'))
 
   const initialSearch = useRef(search)
   const initialTitle = useRef(document.title)
@@ -44,6 +46,7 @@ export default function App({ member }) {
 
   const [wishlist, setWishlist] = useState(() => member?.logged ? member.saved || [] : guestItems())
   const [cart, setCart] = useState(() => readCart())
+  const [, setCatalogVersion] = useState(0)
   const cartRef = useRef(cart)
   cartRef.current = cart
 
@@ -111,7 +114,7 @@ export default function App({ member }) {
 
   // Keep store links in the same document, including links in drawer HTML.
   useEffect(() => {
-    if (route === 'admin') return
+    if (isAdminRoute) return
     function syncPage() {
       document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
       setSearch(location.search)
@@ -144,6 +147,22 @@ export default function App({ member }) {
       window.removeEventListener('popstate', syncPage)
     }
   }, [route, search])
+
+  // Live storefront sync with Admin catalog changes
+  useEffect(() => {
+    if (isAdminRoute) return
+    const sync = () => {
+      refreshCatalog().then((changed) => {
+        if (changed) setCatalogVersion((v) => v + 1)
+      })
+    }
+    const timer = setInterval(sync, 20000)
+    window.addEventListener('focus', sync)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', sync)
+    }
+  }, [isAdminRoute])
 
   // Redirect ?page=cart -> ?page=shop&bag=open (matches original commerce.js)
   useEffect(() => {
@@ -228,10 +247,16 @@ export default function App({ member }) {
     }
   }, [openBag, openSearch, openAbout, showModal, getCart, pushToCart, route, search])
 
+  if (isAdminRoute) {
+    return (
+      <Suspense fallback={<main aria-busy="true" aria-label="Loading admin" className="routePending" />}>
+        <AdminPage member={member} />
+      </Suspense>
+    )
+  }
+
   let pageContent = null
-  if (route === 'admin') {
-    pageContent = <AdminPage />
-  } else if (route === 'policies') {
+  if (route === 'policies') {
     pageContent = <PoliciesPage />
   } else if (route === 'orders') {
     pageContent = <OrdersPage member={member} />

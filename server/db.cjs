@@ -4,7 +4,7 @@ const { Pool } = require('pg')
 if (fs.existsSync('.env') && typeof process.loadEnvFile === 'function') {
   try {
     process.loadEnvFile('.env')
-  } catch {}
+  } catch { }
 }
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://offhour:offhour@127.0.0.1:5433/offhour'
@@ -21,7 +21,7 @@ async function withTransaction(fn) {
     await client.query('COMMIT')
     return result
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {})
+    await client.query('ROLLBACK').catch(() => { })
     throw err
   } finally {
     client.release()
@@ -37,17 +37,29 @@ async function initSchema() {
       PRIMARY KEY (sku, size)
     );
 
+    CREATE TABLE IF NOT EXISTS variant_stock (
+      sku TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT '',
+      size TEXT NOT NULL,
+      qty INTEGER NOT NULL DEFAULT 10 CHECK (qty >= 0),
+      PRIMARY KEY (sku, color, size)
+    );
+
     CREATE TABLE IF NOT EXISTS members (
       uid TEXT PRIMARY KEY,
       phone TEXT UNIQUE NOT NULL,
       salt TEXT NOT NULL,
       digest BYTEA NOT NULL,
+      role TEXT NOT NULL DEFAULT 'customer',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       name TEXT NOT NULL DEFAULT '',
       email TEXT NOT NULL DEFAULT '',
       addresses JSONB NOT NULL DEFAULT '[]'::jsonb,
       active_address INTEGER NOT NULL DEFAULT 0,
       wallet JSONB NOT NULL DEFAULT '{"method":"COD","upi":""}'::jsonb
     );
+    ALTER TABLE members ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'customer';
+    ALTER TABLE members ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
     CREATE TABLE IF NOT EXISTS logins (
       sid TEXT PRIMARY KEY,
@@ -92,6 +104,15 @@ async function initSchema() {
 
     CREATE TABLE IF NOT EXISTS removed_products (
       idx INTEGER PRIMARY KEY
+    );
+
+    CREATE TABLE IF NOT EXISTS outfits (
+      idx INTEGER PRIMARY KEY,
+      title TEXT NOT NULL,
+      items JSONB NOT NULL,
+      image_url TEXT NOT NULL DEFAULT '',
+      published BOOLEAN NOT NULL DEFAULT true,
+      sort_order INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS admin_sessions (

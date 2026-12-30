@@ -1,95 +1,45 @@
 import { useEffect, useRef, useState } from 'react'
-import { money, link, flatHTML } from '../data/catalog'
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Box,
+  Eye,
+  EyeOff,
+  IndianRupee,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  Plus,
+  ShoppingBag,
+  TrendingUp,
+  Users,
+  X,
+} from 'lucide-react'
+import { money, refreshCatalog } from '../data/catalog'
+import ProductForm, { BLANK_IMAGES, createBlankProduct } from './admin/ProductForm'
+import ProductManager from './admin/ProductManager'
+import InventoryManager from './admin/InventoryManager'
+import OrderManager, { STATUS_BADGE } from './admin/OrderManager'
+import CustomerManager from './admin/CustomerManager'
+import OutfitManager from './admin/OutfitManager'
+import GarmentRackBar from './admin/GarmentRackBar'
 import '../styles/admin.css'
-
-const CATEGORIES = [
-  'Shirts',
-  'T-shirts',
-  'Hoodies',
-  'Sweatshirts',
-  'Jackets',
-  'Jeans',
-  'Chinos',
-  'Cargos',
-  'Trousers',
-  'Joggers',
-  'Accessories',
-]
-const COLORS = ['Black', 'White', 'Grey', 'Blue', 'Green', 'Red', 'Beige', 'Burgundy']
-const ORDER_STATUSES = ['All', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled', 'Awaiting payment']
-
-const STATUS_BADGE = {
-  Confirmed: 'blue',
-  Packed: 'amber',
-  Shipped: 'blue',
-  Delivered: 'green',
-  Cancelled: 'red',
-  'Awaiting payment': 'amber',
-}
-
-const NEXT_STATUS = {
-  Confirmed: ['Packed', 'Cancelled'],
-  Packed: ['Shipped', 'Cancelled'],
-  Shipped: ['Delivered'],
-}
-
-const GALLERY_SLOTS = [
-  { key: 'model', label: 'On model', hint: 'Model wearing product' },
-  { key: 'model2', label: 'Full length', hint: 'Model wearing product' },
-  { key: 'model3', label: 'Model back', hint: 'Rear angle' },
-  { key: 'model4', label: 'Seated pose', hint: 'Alternate model pose' },
-  { key: 'front', label: 'Front', hint: 'Card & listing shot' },
-  { key: 'back', label: 'Back', hint: 'Back view / print' },
-  { key: 'detail', label: 'Detail', hint: 'Close-up / fabric' },
-]
-
-const BLANK_IMAGES = Object.fromEntries(GALLERY_SLOTS.map(({ key }) => [key, '']))
-
-const BLANK_PRODUCT = {
-  name: '',
-  type: 'Shirts',
-  tone: '',
-  color: 'Black',
-  cut: 'Relaxed fit',
-  price: '',
-  mrp: '',
-  sizePreset: 'tops',
-  initialStock: '10',
-  description: '',
-  images: { ...BLANK_IMAGES },
-}
-
-function productThumbHTML(p) {
-  if (p.imageUrl) {
-    return `<div class="photo flat" style="background:url(${p.imageUrl}) center/cover #1a1a1a"></div>`
-  }
-  return flatHTML(p.idx)
-}
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false)
   const [checkingAuth, setCheckingAuth] = useState(true)
+  const [authError, setAuthError] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [data, setData] = useState(null)
   const [tab, setTab] = useState('overview')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  // Filters
-  const [orderSearch, setOrderSearch] = useState('')
-  const [orderFilter, setOrderFilter] = useState('All')
-  const [prodSearch, setProdSearch] = useState('')
-  const [prodCat, setProdCat] = useState('All')
-  const [showHidden, setShowHidden] = useState(true)
-  const [invSearch, setInvSearch] = useState('')
-  const [lowOnly, setLowOnly] = useState(false)
-  const [openSku, setOpenSku] = useState('')
-
-  // Add Product form
-  const [form, setForm] = useState(BLANK_PRODUCT)
+  // Add / Edit Product
   const [savingProduct, setSavingProduct] = useState(false)
-
-  // Edit Product modal
   const editDialogRef = useRef(null)
   const [editing, setEditing] = useState(null)
 
@@ -106,13 +56,16 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       })
       const result = await res.json()
-      if (res.status === 401 && action !== 'login') {
+      if ((res.status === 401 || res.status === 403) && action !== 'login') {
         setAuthenticated(false)
         setData(null)
-        throw Error('Session expired. Please sign in again.')
+        throw Error(result.error || 'Session expired. Please sign in again.')
       }
-      if (!res.ok) throw Error(result.error)
+      if (!res.ok) throw Error(result.error || 'Request failed')
       if (action !== 'login' && action !== 'logout') {
+        if (action.startsWith('product/') || action.startsWith('outfit/')) {
+          await refreshCatalog()
+        }
         setData(result)
       }
       return result
@@ -122,7 +75,7 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
-    document.title = 'Store admin — OFFHOUR'
+    document.title = 'OFFHOUR Admin'
     fetch('/api/admin/me')
       .then((r) => r.json())
       .then((me) => {
@@ -131,13 +84,14 @@ export default function AdminPage() {
           return callAdmin('list')
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setCheckingAuth(false))
   }, [])
 
   const handleLogin = async (e) => {
     e.preventDefault()
     const pw = e.currentTarget.elements.adminKey.value.trim()
+    setAuthError('')
     setToast(null)
     try {
       await callAdmin('login', { password: pw })
@@ -145,14 +99,14 @@ export default function AdminPage() {
       await callAdmin('list')
       flash('Signed in to OFFHOUR Admin.')
     } catch (err) {
-      flash(err.message, 'error')
+      setAuthError(err.message)
     }
   }
 
   const handleLogout = async () => {
     try {
       await callAdmin('logout')
-    } catch {}
+    } catch { }
     setAuthenticated(false)
     setData(null)
     setToast(null)
@@ -168,46 +122,21 @@ export default function AdminPage() {
     }
   }
 
-  const handleStockSave = async (sku, size, oldQty, newQty) => {
+  const handleStockSave = async (payload) => {
     try {
-      setOpenSku(sku)
-      await callAdmin('stock', { sku, size, old: oldQty, qty: newQty })
-      flash(`Updated ${sku} / ${size} stock to ${newQty}.`)
+      await callAdmin('stock', payload)
+      flash(`Updated ${payload.sku} / ${payload.size} stock to ${payload.qty}.`)
     } catch (err) {
       flash(err.message, 'error')
     }
   }
 
-  const handleImagePick = (file, setter) => {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      flash('Please select a PNG, JPG, or WebP image.', 'error')
-      return
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      flash('Image must be under 4 MB.', 'error')
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => setter(String(reader.result))
-    reader.readAsDataURL(file)
-  }
-
-  const handleAddProduct = async (e) => {
-    e.preventDefault()
+  const handleAddProduct = async (payload) => {
     setSavingProduct(true)
     try {
-      const payload = {
-        ...form,
-        price: Number(form.price),
-        mrp: Number(form.mrp || form.price),
-        initialStock: Number(form.initialStock || 10),
-        images: form.images,
-      }
       const res = await callAdmin('product/add', payload)
       const added = res.products[res.products.length - 1]
-      setForm({ ...BLANK_PRODUCT, images: { ...BLANK_IMAGES } })
-      flash(`Added "${added.name}" (${added.sku}) with ${added.gallery?.length || 0} photo(s)!`)
+      flash(`Added "${added.name}" (${added.sku}) to PostgreSQL & Storefront.`)
       setTab('products')
     } catch (err) {
       flash(err.message, 'error')
@@ -229,35 +158,75 @@ export default function AdminPage() {
     editDialogRef.current?.showModal()
   }
 
-  const handleSaveEdit = async (e) => {
-    e.preventDefault()
+  const handleSaveEdit = async (payload) => {
     if (!editing) return
+    setSavingProduct(true)
     try {
-      const hasAnyImage = Object.values(editing.images || {}).some(Boolean)
+      const hasAnyImage = Object.values(payload.images || {}).some(Boolean) || (payload.extraImages?.length > 0)
       await callAdmin('product/update', {
         idx: editing.idx,
-        name: editing.name,
-        price: Number(editing.price),
-        mrp: Number(editing.mrp),
-        type: editing.type,
-        tone: editing.tone,
-        cut: editing.cut,
-        color: editing.color || 'Black',
-        description: editing.description,
-        images: hasAnyImage ? editing.images : undefined,
+        name: payload.name,
+        brand: payload.brand,
+        type: payload.type,
+        subcategory: payload.subcategory,
+        sleeve: payload.sleeve,
+        fabric: payload.fabric,
+        collar: payload.collar,
+        price: Number(payload.price),
+        mrp: Number(payload.mrp),
+        tone: payload.tone,
+        cut: payload.cut,
+        color: payload.color,
+        colors: payload.colors,
+        sizes: payload.sizes,
+        sizeStock: payload.sizeStock,
+        status: payload.status,
+        featured: payload.featured,
+        description: payload.description,
+        images: hasAnyImage ? payload.images : undefined,
+        extraImages: payload.extraImages,
       })
       editDialogRef.current?.close()
-      flash(`Saved changes to "${editing.name}".`)
+      setEditing(null)
+      flash(`Saved changes to "${payload.name}".`)
+    } catch (err) {
+      flash(err.message, 'error')
+    } finally {
+      setSavingProduct(false)
+    }
+  }
+
+  const handleDeleteProduct = async (p) => {
+    if (!confirm(`Permanently delete "${p.name}" (${p.sku})? This removes its stock and cannot be undone.`)) return
+    try {
+      await callAdmin('product/delete', { idx: p.idx })
+      flash(`Deleted "${p.name}".`)
     } catch (err) {
       flash(err.message, 'error')
     }
   }
 
+  const handleAddOutfit = async (payload) => {
+    await callAdmin('outfit/add', payload)
+    flash(`Added outfit "${payload.title}".`)
+  }
+
+  const handleSaveOutfit = async (payload) => {
+    await callAdmin('outfit/update', payload)
+    flash('Updated outfit look.')
+  }
+
+  const handleDeleteOutfit = async (o) => {
+    if (!confirm(`Delete outfit "${o.title}"?`)) return
+    await callAdmin('outfit/delete', { idx: o.idx })
+    flash(`Deleted outfit "${o.title}".`)
+  }
+
   const handleRemoveProduct = async (p) => {
-    if (!confirm(`Hide "${p.name}" (${p.sku}) from the store? You can restore it anytime.`)) return
+    if (!confirm(`Archive "${p.name}" (${p.sku}) from the storefront?`)) return
     try {
       await callAdmin('product/remove', { idx: p.idx })
-      flash(`Removed "${p.name}" from the storefront.`)
+      flash(`Archived "${p.name}".`)
     } catch (err) {
       flash(err.message, 'error')
     }
@@ -274,784 +243,460 @@ export default function AdminPage() {
 
   if (checkingAuth) {
     return (
-      <main className="wrap ohAdmin">
-        <div className="ohAdminAuth">
-          <div className="ohEmpty">Checking admin session…</div>
+      <div className="ohAdminRoot">
+        <div className="ohAuthWrap">
+          <div className="ohEmpty">Verifying admin session…</div>
         </div>
-      </main>
+      </div>
     )
   }
 
   if (!authenticated || !data) {
     return (
-      <main className="wrap ohAdmin">
-        <div className="ohAdminAuth">
-          <form className="ohAdminAuthCard" onSubmit={handleLogin}>
-            <span className="skuTag">OFFHOUR / CONSOLE</span>
-            <h1>Store Admin</h1>
+      <div className="ohAdminRoot">
+        <div className="ohAuthWrap">
+          <form className="ohAuthCard" onSubmit={handleLogin}>
+            <span className="ohAuthEyebrow">OFFHOUR / STORE OPERATIONS</span>
+            <h1>Admin Sign In</h1>
             <p>
-              Enter your private admin key from <code>data/admin-key.txt</code> (or{' '}
-              <code>OFFHOUR_ADMIN</code>) to manage orders, products, and inventory.
+              Enter your private admin key from <code>data/admin-key.txt</code> or <code>OFFHOUR_ADMIN</code>.
             </p>
-            {toast && (
-              <div className={`ohToast ${toast.type}`} role="alert">
-                {toast.text}
+            {authError && (
+              <div className="ohToast error" role="alert">
+                <span>{authError}</span>
               </div>
             )}
-            <label>
-              Admin key
+            <label className="ohFieldLabel">
+              Admin Key
               <div className="ohKeyWrap">
                 <input
                   name="adminKey"
                   type={showKey ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
-                  placeholder="Paste your admin key"
+                  placeholder="Enter admin key"
                 />
-                <button type="button" onClick={() => setShowKey((v) => !v)}>
-                  {showKey ? 'Hide' : 'Show'}
+                <button type="button" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? 'Hide key' : 'Show key'}>
+                  {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </label>
-            <button className="ohBtn primary" style={{ width: '100%', justifyContent: 'center', padding: '14px' }} disabled={loading}>
-              {loading ? 'Verifying…' : 'Enter console →'}
+            <button className="ohBtn primary" style={{ width: '100%', padding: '12px 16px' }} disabled={loading}>
+              {loading ? 'Verifying…' : 'Sign in to Admin'}
             </button>
+            <div style={{ marginTop: 18, textAlign: 'center' }}>
+              <a href="/" style={{ fontSize: 12, color: '#626262', textDecoration: 'underline' }}>
+                Return to storefront
+              </a>
+            </div>
           </form>
         </div>
-      </main>
+      </div>
     )
   }
 
-  const { orders, stock, products, stats } = data
-
-  const filteredOrders = orders.filter((o) => {
-    if (orderFilter !== 'All' && o.status !== orderFilter) return false
-    const q = orderSearch.trim().toLowerCase()
-    if (!q) return true
-    return (
-      o.id.toLowerCase().includes(q) ||
-      (o.customer?.name || '').toLowerCase().includes(q) ||
-      (o.customer?.phone || '').includes(q) ||
-      (o.customer?.city || '').toLowerCase().includes(q)
-    )
-  })
-
-  const filteredProducts = products.filter((p) => {
-    if (!showHidden && p.removed) return false
-    if (prodCat !== 'All' && p.type !== prodCat) return false
-    const q = prodSearch.trim().toLowerCase()
-    if (!q) return true
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      p.tone.toLowerCase().includes(q) ||
-      p.type.toLowerCase().includes(q)
-    )
-  })
-
+  const { orders, stock, variantStock = [], products, outfits = [], customers = [], bestSellers = [], salesOverview = [], stats } = data
   const lowStockRows = stock.filter((s) => s.qty <= 3)
-  const invProducts = products.filter((p) => {
-    const q = invSearch.trim().toLowerCase()
-    const matchesQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
-    if (!matchesQ) return false
-    if (lowOnly) return stock.some((x) => x.sku === p.sku && x.qty <= 3)
-    return true
-  })
+  const maxDailyRev = Math.max(1, ...salesOverview.map((d) => d.revenue))
+
+  const navItems = [
+    { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'products', label: 'Products', icon: Package, count: stats.activeProducts },
+    { id: 'outfits', label: 'Outfits', icon: Layers, count: outfits.filter((o) => o.published).length },
+    { id: 'inventory', label: 'Inventory', icon: Box, count: stats.lowStockCount + (stats.outOfStockCount || 0) || undefined, alert: (stats.lowStockCount + (stats.outOfStockCount || 0)) > 0 },
+    { id: 'orders', label: 'Orders', icon: ShoppingBag, count: stats.totalOrders },
+    { id: 'customers', label: 'Customers', icon: Users, count: stats.totalCustomers },
+    { id: 'add', label: 'Add Product', icon: Plus },
+  ]
+
+  const currentNav = navItems.find((n) => n.id === tab)
 
   return (
-    <main className="wrap ohAdmin">
-      <div className="ohAdminTop">
-        <div>
-          <span className="sub">OFFHOUR / STORE OPERATIONS</span>
-          <h1>
-            Admin<span className="burst">✸</span>
-          </h1>
-        </div>
-        <div className="ohAdminActions">
-          <button type="button" className="ohBtn" onClick={() => callAdmin('list').then(() => flash('Synced latest data.'))} disabled={loading}>
-            ↻ Refresh
-          </button>
-          <button type="button" className="ohBtn primary" onClick={() => setTab('add')}>
-            + Add product
-          </button>
-          <a className="ohBtn" href="?page=shop">
-            View store ↗
-          </a>
-          <button type="button" className="ohBtn" onClick={handleLogout}>
-            Sign out
-          </button>
-        </div>
-      </div>
+    <div className="ohAdminRoot">
+      <div className="ohAdminShell">
+        <aside className={`ohSidebar${mobileNavOpen ? ' open' : ''}`} aria-label="Admin navigation">
+          <div className="ohBrandBlock">
+            <span className="ohBrandWord">OFFHOUR</span>
+            <span className="ohBrandTag">Admin</span>
+          </div>
 
-      <div className="ohTabs" role="tablist" aria-label="Admin sections">
-        <button type="button" role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>
-          Overview
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'orders'} onClick={() => setTab('orders')}>
-          Orders <span className={`ohBadge ${stats.pendingOrders ? 'amber' : ''}`}>{stats.totalOrders}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'products'} onClick={() => setTab('products')}>
-          Products <span className="ohBadge">{stats.activeProducts}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'inventory'} onClick={() => setTab('inventory')}>
-          Inventory{' '}
-          {stats.lowStockCount > 0 && <span className="ohBadge red">{stats.lowStockCount} low</span>}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'add'} onClick={() => setTab('add')}>
-          + Add product
-        </button>
-      </div>
-
-      {toast && (
-        <div className={`ohToast ${toast.type}`} role="alert">
-          <span>{toast.text}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss">
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* OVERVIEW */}
-      {tab === 'overview' && (
-        <>
-          <section className="ohStats">
-            <div className="ohStat">
-              <span>Revenue (Active)</span>
-              <strong>{money(stats.revenue)}</strong>
-              <small>{stats.deliveredOrders} delivered orders</small>
-            </div>
-            <div className="ohStat">
-              <span>Total Orders</span>
-              <strong>{stats.totalOrders}</strong>
-              <small>{stats.pendingOrders} awaiting action</small>
-            </div>
-            <div className="ohStat">
-              <span>Active Products</span>
-              <strong>{stats.activeProducts}</strong>
-              <small>{stats.removedProducts} hidden in catalog</small>
-            </div>
-            <div className="ohStat">
-              <span>Low Stock SKUs</span>
-              <strong style={{ color: stats.lowStockCount ? '#ff4e6d' : '#4ade80' }}>
-                {stats.lowStockCount}
-              </strong>
-              <small>Sizes with 3 or fewer left</small>
-            </div>
-          </section>
-
-          <div className="ohOverviewGrid">
-            <section className="ohPanel">
-              <div className="ohPanelHead">
-                <h2>Recent Orders</h2>
-                <button type="button" className="ohBtn small" onClick={() => setTab('orders')}>
-                  View all →
-                </button>
-              </div>
-              {orders.length === 0 ? (
-                <div className="ohEmpty">No orders yet. Orders placed at checkout will appear here.</div>
-              ) : (
-                <div className="ohOrderList">
-                  {orders.slice(0, 5).map((o) => (
-                    <div className="ohOrderCard" key={o.id}>
-                      <div className="ohOrderTop">
-                        <span className="ohOrderId">
-                          #{o.id.slice(0, 8).toUpperCase()} · {o.customer?.name}
-                        </span>
-                        <span className={`ohBadge ${STATUS_BADGE[o.status] || ''}`}>{o.status}</span>
-                      </div>
-                      <div className="ohOrderMeta">
-                        <p>
-                          {o.lines.length} item{o.lines.length === 1 ? '' : 's'} · {o.payment} ·{' '}
-                          {new Date(o.date).toLocaleDateString('en-IN')}
-                        </p>
-                        <strong>{money(o.total)}</strong>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="ohPanel">
-              <div className="ohPanelHead">
-                <h2>Low Stock Alerts</h2>
-                <button type="button" className="ohBtn small" onClick={() => { setLowOnly(true); setTab('inventory') }}>
-                  Manage →
-                </button>
-              </div>
-              {lowStockRows.length === 0 ? (
-                <div className="ohEmpty">All sizes are well stocked!</div>
-              ) : (
-                <div className="ohOrderList">
-                  {lowStockRows.slice(0, 6).map((x) => {
-                    const p = products.find((pr) => pr.sku === x.sku)
-                    return (
-                      <div className="ohInvRow" key={x.sku + '_' + x.size}>
-                        <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600 }}>{p?.name || x.sku}</div>
-                          <small style={{ color: '#8f8f8f', fontFamily: 'monospace' }}>
-                            {x.sku} · Size {x.size}
-                          </small>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span className="ohBadge red">{x.qty} left</span>
-                          <button
-                            type="button"
-                            className="ohBtn small"
-                            onClick={() => handleStockSave(x.sku, x.size, x.qty, x.qty + 10)}
-                          >
-                            +10
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
-          </div>
-        </>
-      )}
-
-      {/* ORDERS */}
-      {tab === 'orders' && (
-        <section className="ohPanel">
-          <div className="ohPanelHead">
-            <h2>Orders ({filteredOrders.length})</h2>
-          </div>
-          <div className="ohToolbar">
-            <input
-              className="ohSearch"
-              placeholder="Search by order ID, customer name, phone, or city…"
-              value={orderSearch}
-              onChange={(e) => setOrderSearch(e.target.value)}
-            />
-          </div>
-          <div className="ohFilterPills">
-            {ORDER_STATUSES.map((st) => (
-              <button
-                key={st}
-                type="button"
-                aria-pressed={orderFilter === st}
-                onClick={() => setOrderFilter(st)}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-          {filteredOrders.length === 0 ? (
-            <div className="ohEmpty">No matching orders found.</div>
-          ) : (
-            <div className="ohOrderList">
-              {filteredOrders.map((o) => {
-                const nextOptions = (NEXT_STATUS[o.status] || []).filter(
-                  (s) => s !== 'Cancelled' || o.payment !== 'Paid'
-                )
-                return (
-                  <article className="ohOrderCard" key={o.id}>
-                    <div className="ohOrderTop">
-                      <span className="ohOrderId">
-                        #{o.id.slice(0, 8).toUpperCase()} &nbsp;·&nbsp;{' '}
-                        {new Date(o.date).toLocaleString('en-IN')}
-                      </span>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <span className="ohBadge">{o.payment}</span>
-                        <span className={`ohBadge ${STATUS_BADGE[o.status] || ''}`}>{o.status}</span>
-                      </div>
-                    </div>
-                    <div className="ohOrderLines">
-                      {o.lines.map((l, idx) => (
-                        <div className="ohOrderLine" key={idx}>
-                          <span>
-                            {l.name} · Size {l.size} <small style={{ color: '#777' }}>({l.sku})</small>
-                          </span>
-                          <b>{money(l.amount)}</b>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="ohOrderMeta">
-                      <p>
-                        <strong style={{ color: '#fff' }}>{o.customer.name}</strong> ({o.customer.phone})
-                        <br />
-                        {o.customer.address}, {o.customer.city}, {o.customer.state} — {o.customer.pin}
-                      </p>
-                      <div className="ohOrderActions">
-                        <strong style={{ fontSize: 18, marginRight: 8 }}>{money(o.total)}</strong>
-                        {nextOptions.map((next) => (
-                          <button
-                            key={next}
-                            type="button"
-                            className={`ohBtn small ${next === 'Cancelled' ? 'danger' : 'primary'}`}
-                            onClick={() => handleOrderStatus(o.id, next)}
-                          >
-                            Mark {next}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* PRODUCTS */}
-      {tab === 'products' && (
-        <section className="ohPanel">
-          <div className="ohPanelHead">
-            <h2>Catalog ({filteredProducts.length})</h2>
-            <button type="button" className="ohBtn primary small" onClick={() => setTab('add')}>
-              + New product
-            </button>
-          </div>
-          <div className="ohToolbar">
-            <input
-              className="ohSearch"
-              placeholder="Search products by name, SKU, or colour…"
-              value={prodSearch}
-              onChange={(e) => setProdSearch(e.target.value)}
-            />
-            <select className="ohSelect" value={prodCat} onChange={(e) => setProdCat(e.target.value)}>
-              <option value="All">All categories</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#bbb' }}>
-              <input
-                type="checkbox"
-                checked={showHidden}
-                onChange={(e) => setShowHidden(e.target.checked)}
-                style={{ width: 'auto', margin: 0 }}
-              />
-              Show hidden
-            </label>
-          </div>
-          <div className="ohProdGrid">
-            {filteredProducts.map((p) => (
-              <article className={`ohProdCard${p.removed ? ' removed' : ''}`} key={p.sku}>
-                <div className="ohProdThumb">
-                  <span dangerouslySetInnerHTML={{ __html: productThumbHTML(p) }} />
-                  <span className={`tag ohBadge ${p.removed ? 'red' : p.isCustom ? 'green' : ''}`}>
-                    {p.removed ? 'Hidden' : p.isCustom ? 'Custom' : `${p.totalStock} in stock`}
-                  </span>
-                </div>
-                <div className="ohProdBody">
-                  <span className="sku">
-                    {p.sku} · {p.type}
-                  </span>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.tone} · {p.cut}
-                  </small>
-                  <div className="ohProdPrice">
-                    <b>{money(p.price)}</b>
-                    {p.mrp > p.price && <s>{money(p.mrp)}</s>}
-                  </div>
-                  <div className="ohProdFoot">
-                    <button type="button" className="ohBtn small" onClick={() => openEditModal(p)}>
-                      Edit
-                    </button>
-                    {p.removed ? (
-                      <button type="button" className="ohBtn small primary" onClick={() => handleRestoreProduct(p)}>
-                        Restore
-                      </button>
-                    ) : (
-                      <button type="button" className="ohBtn small danger" onClick={() => handleRemoveProduct(p)}>
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* INVENTORY */}
-      {tab === 'inventory' && (
-        <section className="ohPanel">
-          <div className="ohPanelHead">
-            <h2>Inventory ({invProducts.length})</h2>
-          </div>
-          <div className="ohToolbar">
-            <input
-              className="ohSearch"
-              placeholder="Filter inventory by SKU or product name…"
-              value={invSearch}
-              onChange={(e) => setInvSearch(e.target.value)}
-            />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#bbb' }}>
-              <input
-                type="checkbox"
-                checked={lowOnly}
-                onChange={(e) => setLowOnly(e.target.checked)}
-                style={{ width: 'auto', margin: 0 }}
-              />
-              Low stock only (≤ 3)
-            </label>
-          </div>
-          <div className="ohInvList">
-            {invProducts.map((p) => {
-              const rows = stock.filter((x) => x.sku === p.sku)
-              const hasLow = rows.some((x) => x.qty <= 3)
+          <nav className="ohSideNav">
+            {navItems.map((item) => {
+              const Icon = item.icon
               return (
-                <details className="ohInvItem" key={p.sku} open={openSku === p.sku || lowOnly}>
-                  <summary>
-                    <div>
-                      <span style={{ fontFamily: 'monospace', color: '#8f8f8f', marginRight: 10 }}>{p.sku}</span>
-                      <strong>{p.name}</strong>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {hasLow && <span className="ohBadge red">Low</span>}
-                      <span className="ohBadge">{p.totalStock} total</span>
-                    </div>
-                  </summary>
-                  <div className="ohInvSizes">
-                    {rows.map((x) => (
-                      <form
-                        className="ohInvRow"
-                        key={p.sku + '_' + x.size + '_' + x.qty}
-                        onSubmit={(e) => {
-                          e.preventDefault()
-                          const qty = e.currentTarget.querySelector('input').valueAsNumber
-                          handleStockSave(p.sku, x.size, x.qty, qty)
-                        }}
-                      >
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>Size {x.size}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <input
-                            aria-label={`Stock for ${p.name} ${x.size}`}
-                            type="number"
-                            required
-                            min={0}
-                            max={99999}
-                            defaultValue={x.qty}
-                          />
-                          <button type="submit" className="ohBtn small">
-                            Save
-                          </button>
-                        </div>
-                      </form>
-                    ))}
-                  </div>
-                </details>
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ohNavBtn"
+                  aria-current={tab === item.id ? 'page' : undefined}
+                  onClick={() => {
+                    setTab(item.id)
+                    setMobileNavOpen(false)
+                  }}
+                >
+                  <span className="ohNavBtnLeft">
+                    <Icon size={16} strokeWidth={1.75} />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.count !== undefined && (
+                    <span className={`ohNavCount${item.alert ? ' alert' : ''}`}>{item.count}</span>
+                  )}
+                </button>
               )
             })}
-          </div>
-        </section>
-      )}
+          </nav>
 
-      {/* ADD PRODUCT */}
-      {tab === 'add' && (
-        <section className="ohPanel">
-          <div className="ohPanelHead">
-            <h2>Add New Product</h2>
+          <div className="ohSideFoot">
+            <a className="ohNavBtn" href="/">
+              <span className="ohNavBtnLeft">
+                <ArrowUpRight size={16} strokeWidth={1.75} />
+                <span>Storefront</span>
+              </span>
+            </a>
+            <button type="button" className="ohNavBtn" onClick={handleLogout}>
+              <span className="ohNavBtnLeft">
+                <LogOut size={16} strokeWidth={1.75} />
+                <span>Sign out</span>
+              </span>
+            </button>
           </div>
-          <form className="ohFormGrid" onSubmit={handleAddProduct}>
-            <div className="ohFormFields">
-              <label className="full">
-                Product name
-                <input
-                  required
-                  maxLength={80}
-                  placeholder="e.g. Dusk Utility Jacket"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Category
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Colour tone
-                <input
-                  required
-                  placeholder="e.g. Olive green"
-                  value={form.tone}
-                  onChange={(e) => setForm({ ...form, tone: e.target.value })}
-                />
-              </label>
-              <label>
-                Filter colour
-                <select value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })}>
-                  {COLORS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Fit / Cut
-                <input
-                  required
-                  placeholder="e.g. Relaxed fit"
-                  value={form.cut}
-                  onChange={(e) => setForm({ ...form, cut: e.target.value })}
-                />
-              </label>
-              <label>
-                Selling price (₹)
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  placeholder="1899"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                />
-              </label>
-              <label>
-                MRP / List price (₹)
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="2299"
-                  value={form.mrp}
-                  onChange={(e) => setForm({ ...form, mrp: e.target.value })}
-                />
-              </label>
-              <label>
-                Size range
-                <select value={form.sizePreset} onChange={(e) => setForm({ ...form, sizePreset: e.target.value })}>
-                  <option value="tops">Tops (S, M, L, XL, XXL)</option>
-                  <option value="waist">Bottoms (28, 30, 32, 34, 36)</option>
-                  <option value="onesize">One size</option>
-                </select>
-              </label>
-              <label>
-                Initial stock per size
-                <input
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={form.initialStock}
-                  onChange={(e) => setForm({ ...form, initialStock: e.target.value })}
-                />
-              </label>
-              <label className="full">
-                Description
-                <textarea
-                  required
-                  placeholder="Fabric details, fit notes, and styling tips…"
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
-              </label>
-              <div className="full" style={{ gridColumn: '1 / -1', display: 'flex', gap: 10, marginTop: 6 }}>
-                <button type="submit" className="ohBtn primary" disabled={savingProduct}>
-                  {savingProduct ? 'Adding…' : 'Publish product →'}
-                </button>
-                <button type="button" className="ohBtn" onClick={() => setForm({ ...BLANK_PRODUCT, images: { ...BLANK_IMAGES } })}>
-                  Reset
-                </button>
-              </div>
+        </aside>
+
+        <div className="ohWorkspace">
+          <header className="ohTopBar">
+            <div className="ohTopTitle">
+              <button
+                type="button"
+                className="ohMobileMenuBtn"
+                aria-label="Toggle navigation"
+                onClick={() => setMobileNavOpen((v) => !v)}
+              >
+                {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
+              <h1>{currentNav?.label || 'Dashboard'}</h1>
             </div>
+            {tab === 'overview' && <GarmentRackBar products={products} />}
+            <div className="ohTopActions">
+              {tab !== 'add' && tab !== 'products' && (
+                <button type="button" className="ohBtn sm primary" onClick={() => setTab('add')}>
+                  <Plus size={14} />
+                  <span>Add product</span>
+                </button>
+              )}
+            </div>
+          </header>
 
-            <div className="ohUploadBox" style={{ alignItems: 'stretch', textAlign: 'left' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ font: '600 11px monospace', letterSpacing: '0.1em', color: '#cfcfcf', textTransform: 'uppercase' }}>
-                  Product Gallery (4 views)
-                </span>
-                <small style={{ color: '#888' }}>PNG/JPG/WebP · max 4 MB each</small>
+          <main className="ohContent">
+            {toast && (
+              <div className={`ohToast ${toast.type}`} role="status">
+                <span>{toast.text}</span>
+                <button type="button" onClick={() => setToast(null)} aria-label="Dismiss message">
+                  <X size={15} />
+                </button>
               </div>
-              <div className="ohGalleryGrid">
-                {GALLERY_SLOTS.map((slot) => {
-                  const val = form.images[slot.key]
-                  const inputId = `add-img-${slot.key}`
-                  return (
-                    <div className="ohSlot" key={slot.key}>
-                      <div className="ohSlotHead">
-                        <span>{slot.label}</span>
-                        {val && (
-                          <button
-                            type="button"
-                            aria-label={`Remove ${slot.label} image`}
-                            onClick={() => setForm({ ...form, images: { ...form.images, [slot.key]: '' } })}
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                      <label htmlFor={inputId} className="ohSlotPreview">
-                        {val ? <img src={val} alt={slot.label} /> : <span>+ Upload<br />{slot.hint}</span>}
-                      </label>
-                      <input
-                        id={inputId}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) =>
-                          handleImagePick(e.target.files?.[0], (url) =>
-                            setForm((prev) => ({ ...prev, images: { ...prev.images, [slot.key]: url } }))
-                          )
-                        }
-                      />
-                      <input
-                        className="ohSearch"
-                        placeholder="Or paste URL"
-                        value={val.startsWith('data:') ? '' : val}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, images: { ...prev.images, [slot.key]: e.target.value } }))
-                        }
-                      />
+            )}
+
+            {tab === 'overview' && (
+              <>
+                <div className="ohStatsGrid">
+                  <div className="ohStatCard">
+                    <div className="ohStatHead">
+                      <span>Total Revenue</span>
+                      <IndianRupee size={15} />
                     </div>
-                  )
-                })}
-              </div>
-            </div>
-          </form>
-        </section>
-      )}
+                    <strong>{money(stats.revenue)}</strong>
+                    <small>{stats.deliveredOrders} delivered orders</small>
+                  </div>
+                  <div className="ohStatCard">
+                    <div className="ohStatHead">
+                      <span>Total Orders</span>
+                      <ShoppingBag size={15} />
+                    </div>
+                    <strong>{stats.totalOrders}</strong>
+                    <small>{stats.pendingOrders} pending action</small>
+                  </div>
+                  <div className="ohStatCard">
+                    <div className="ohStatHead">
+                      <span>Total Customers</span>
+                      <Users size={15} />
+                    </div>
+                    <strong>{stats.totalCustomers}</strong>
+                    <small>Registered accounts</small>
+                  </div>
+                  <div className="ohStatCard">
+                    <div className="ohStatHead">
+                      <span>Total Products</span>
+                      <Package size={15} />
+                    </div>
+                    <strong>{stats.activeProducts}</strong>
+                    <small>{stats.totalProducts} total ({stats.removedProducts} hidden)</small>
+                  </div>
+                  <div className={`ohStatCard${stats.lowStockCount + (stats.outOfStockCount || 0) > 0 ? ' warn' : ''}`}>
+                    <div className="ohStatHead">
+                      <span>Low / Out of Stock</span>
+                      <AlertTriangle size={15} />
+                    </div>
+                    <strong>{stats.lowStockCount + (stats.outOfStockCount || 0)}</strong>
+                    <small>{stats.lowStockCount} low · {stats.outOfStockCount || 0} out of stock</small>
+                  </div>
+                </div>
 
-      {/* EDIT PRODUCT MODAL */}
-      <dialog ref={editDialogRef} className="ohModal" aria-label="Edit product">
+                <div className="ohTwoCol">
+                  <section className="ohPanel">
+                    <div className="ohPanelHead">
+                      <h2>Sales Overview (Last 14 Days)</h2>
+                      <TrendingUp size={16} color="var(--ink-soft)" />
+                    </div>
+                    {salesOverview.length === 0 ? (
+                      <div className="ohEmpty">No completed sales recorded in the last 14 days.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {salesOverview.map((d) => (
+                          <div key={d.day} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 90px', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                            <span className="ohSku">{d.day}</span>
+                            <div style={{ background: 'var(--paper)', height: 8, borderRadius: 999, overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  width: `${Math.max(4, Math.round((d.revenue / maxDailyRev) * 100))}%`,
+                                  height: '100%',
+                                  background: 'var(--ink)',
+                                }}
+                              />
+                            </div>
+                            <strong style={{ textAlign: 'right' }}>{money(d.revenue)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="ohPanel">
+                    <div className="ohPanelHead">
+                      <h2>Best-Selling Products</h2>
+                      <button type="button" className="ohBtn sm" onClick={() => setTab('products')}>
+                        Catalogue
+                      </button>
+                    </div>
+                    {bestSellers.length === 0 ? (
+                      <div className="ohEmpty">No product sales recorded yet.</div>
+                    ) : (
+                      <div className="ohTableWrap">
+                        <table className="ohTable">
+                          <thead>
+                            <tr>
+                              <th>Product</th>
+                              <th>Sold</th>
+                              <th>Revenue</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {bestSellers.map((b) => (
+                              <tr key={b.sku}>
+                                <td>
+                                  <strong>{b.name}</strong>
+                                  <div className="ohSku">{b.sku}</div>
+                                </td>
+                                <td>{b.units_sold}</td>
+                                <td><strong>{money(b.revenue)}</strong></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                <div className="ohTwoCol">
+                  <section className="ohPanel">
+                    <div className="ohPanelHead">
+                      <h2>Recent Orders</h2>
+                      <button type="button" className="ohBtn sm" onClick={() => setTab('orders')}>
+                        View all
+                      </button>
+                    </div>
+                    {orders.length === 0 ? (
+                      <div className="ohEmpty">No orders placed yet.</div>
+                    ) : (
+                      <div className="ohTableWrap">
+                        <table className="ohTable">
+                          <thead>
+                            <tr>
+                              <th>Order</th>
+                              <th>Customer</th>
+                              <th>Total</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {orders.slice(0, 6).map((o) => (
+                              <tr key={o.id}>
+                                <td>
+                                  <strong>#{o.id.slice(0, 8).toUpperCase()}</strong>
+                                  <div className="ohSku">{new Date(o.date).toLocaleDateString('en-IN')}</div>
+                                </td>
+                                <td>
+                                  {o.customer?.name}
+                                  <div className="ohSku">{o.customer?.city}</div>
+                                </td>
+                                <td>{money(o.total)}</td>
+                                <td>
+                                  <span className={`ohBadge ${STATUS_BADGE[o.status] || ''}`}>{o.status}</span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="ohPanel">
+                    <div className="ohPanelHead">
+                      <h2>Low Stock Alerts</h2>
+                      <button type="button" className="ohBtn sm" onClick={() => setTab('inventory')}>
+                        Manage stock
+                      </button>
+                    </div>
+                    {lowStockRows.length === 0 ? (
+                      <div className="ohEmpty">All size variants have healthy stock.</div>
+                    ) : (
+                      <div className="ohTableWrap">
+                        <table className="ohTable">
+                          <thead>
+                            <tr>
+                              <th>SKU</th>
+                              <th>Size</th>
+                              <th>Qty</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {lowStockRows.slice(0, 8).map((row) => (
+                              <tr key={row.sku + '-' + row.size}>
+                                <td className="ohSku">{row.sku}</td>
+                                <td>{row.size}</td>
+                                <td>
+                                  <span className={`ohBadge ${row.qty === 0 ? 'red' : 'amber'}`}>{row.qty}</span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              </>
+            )}
+
+            {tab === 'products' && (
+              <ProductManager
+                products={products}
+                onAddClick={() => setTab('add')}
+                onEdit={openEditModal}
+                onArchive={handleRemoveProduct}
+                onRestore={handleRestoreProduct}
+                onDelete={handleDeleteProduct}
+              />
+            )}
+
+            {tab === 'outfits' && (
+              <OutfitManager
+                outfits={outfits}
+                products={products}
+                onAdd={handleAddOutfit}
+                onSave={handleSaveOutfit}
+                onDelete={handleDeleteOutfit}
+                onError={(msg) => flash(msg, 'error')}
+              />
+            )}
+
+            {tab === 'inventory' && (
+              <InventoryManager
+                products={products}
+                stock={stock}
+                variantStock={variantStock}
+                onSaveStock={handleStockSave}
+              />
+            )}
+
+            {tab === 'orders' && (
+              <OrderManager
+                orders={orders}
+                onUpdateStatus={handleOrderStatus}
+              />
+            )}
+
+            {tab === 'customers' && (
+              <CustomerManager
+                customers={customers}
+                orders={orders}
+              />
+            )}
+
+            {tab === 'add' && (
+              <section className="ohPanel">
+                <div className="ohPanelHead">
+                  <h2>Add New Product</h2>
+                </div>
+                <ProductForm
+                  key="new-product-form"
+                  initial={createBlankProduct()}
+                  submitLabel="Publish Product"
+                  saving={savingProduct}
+                  onSubmit={handleAddProduct}
+                  onCancel={() => setTab('products')}
+                  onError={(msg) => flash(msg, 'error')}
+                />
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+
+      <dialog ref={editDialogRef} className="ohModal" onClose={() => setEditing(null)}>
         {editing && (
-          <form onSubmit={handleSaveEdit}>
-            <div className="ohPanelHead">
-              <h2>
-                Edit {editing.sku}
-              </h2>
-              <button type="button" className="ohBtn small" onClick={() => editDialogRef.current?.close()}>
-                ×
+          <div>
+            <div className="ohModalHead">
+              <h2>Edit {editing.name} ({editing.sku})</h2>
+              <button type="button" className="ohBtn sm" onClick={() => editDialogRef.current?.close()}>
+                <X size={15} />
               </button>
             </div>
-            <div className="ohFormFields">
-              <label className="full">
-                Product name
-                <input
-                  required
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </label>
-              <label>
-                Category
-                <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Colour tone
-                <input value={editing.tone} onChange={(e) => setEditing({ ...editing, tone: e.target.value })} />
-              </label>
-              <label>
-                Price (₹)
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  value={editing.price}
-                  onChange={(e) => setEditing({ ...editing, price: e.target.value })}
-                />
-              </label>
-              <label>
-                MRP (₹)
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  value={editing.mrp}
-                  onChange={(e) => setEditing({ ...editing, mrp: e.target.value })}
-                />
-              </label>
-              <label className="full">
-                Description
-                <textarea
-                  value={editing.description}
-                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                />
-              </label>
-              <label className="full">
-                Gallery photos
-                <div className="ohGalleryGrid" style={{ marginTop: 6 }}>
-                  {GALLERY_SLOTS.map((slot) => {
-                    const val = editing.images?.[slot.key] || ''
-                    const inputId = `edit-img-${slot.key}`
-                    return (
-                      <div className="ohSlot" key={slot.key}>
-                        <div className="ohSlotHead">
-                          <span>{slot.label}</span>
-                          {val && (
-                            <button
-                              type="button"
-                              aria-label={`Remove ${slot.label} image`}
-                              onClick={() =>
-                                setEditing((prev) => ({
-                                  ...prev,
-                                  images: { ...prev.images, [slot.key]: '' },
-                                }))
-                              }
-                            >
-                              ×
-                            </button>
-                          )}
-                        </div>
-                        <label htmlFor={inputId} className="ohSlotPreview">
-                          {val ? <img src={val} alt={slot.label} /> : <span>+ Upload<br />{slot.hint}</span>}
-                        </label>
-                        <input
-                          id={inputId}
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={(e) =>
-                            handleImagePick(e.target.files?.[0], (url) =>
-                              setEditing((prev) => ({
-                                ...prev,
-                                images: { ...prev.images, [slot.key]: url },
-                              }))
-                            )
-                          }
-                        />
-                        <input
-                          className="ohSearch"
-                          placeholder="Or paste URL"
-                          value={val.startsWith('data:') ? '' : val}
-                          onChange={(e) =>
-                            setEditing((prev) => ({
-                              ...prev,
-                              images: { ...prev.images, [slot.key]: e.target.value },
-                            }))
-                          }
-                        />
-                      </div>
-                    )
-                  })}
-                </div>
-              </label>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 22 }}>
-              <a className="ohBtn small" href={link(editing.idx)} target="_blank" rel="noreferrer">
-                Preview page ↗
-              </a>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="button" className="ohBtn" onClick={() => editDialogRef.current?.close()}>
-                  Cancel
-                </button>
-                <button type="submit" className="ohBtn primary">
-                  Save changes
-                </button>
-              </div>
-            </div>
-          </form>
+            <ProductForm
+              key={editing.sku}
+              initial={editing}
+              submitLabel="Save Changes"
+              saving={savingProduct}
+              onSubmit={handleSaveEdit}
+              onCancel={() => editDialogRef.current?.close()}
+              onError={(msg) => flash(msg, 'error')}
+            />
+          </div>
         )}
       </dialog>
-    </main>
+    </div>
+  )
+}
+
+function StockCell({ row, onSave }) {
+  const [qty, setQty] = useState(row.qty)
+  useEffect(() => {
+    setQty(row.qty)
+  }, [row.qty])
+
+  return (
+    <div className={`ohStockCell${row.qty <= 3 ? ' low' : ''}`}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>Size {row.size}</strong>
+        <span className={`ohBadge ${row.qty === 0 ? 'red' : row.qty <= 3 ? 'amber' : 'green'}`}>{row.qty}</span>
+      </div>
+      <div className="ohStockStepper">
+        <input type="number" min="0" value={qty} onChange={(e) => setQty(Math.max(0, Number(e.target.value)))} />
+        <button type="button" className="ohBtn sm" disabled={qty === row.qty} onClick={() => onSave(qty)}>
+          <Check size={13} />
+        </button>
+      </div>
+    </div>
   )
 }
