@@ -11,7 +11,6 @@ function menus() {
   const ids = [...names.keys()].reverse().filter(i => names[i] && !removedProducts.has(i) && names[i].trim().toLowerCase() !== 'demo')
   const products = list => list.slice(0, 5).map(i => [names[i], link(i)])
   const offers = ids.filter(i => mrp[i] > prices[i])
-  const caps = products(ids.filter(i => types[i] === 'Accessories'))
   return [
     ['New in', 'View new arrivals', '/#drop',
       ['Latest pieces', products(ids)], ['Explore', [['Weekly edit', category('Weekly Edit')], ['Bestsellers', '/#bestsellers']]],
@@ -19,9 +18,6 @@ function menus() {
     ['Clothing', 'Shop all clothing', '?page=shop',
       ['Tops', categories(groups.Topwear)], ['Bottoms', categories(groups.Bottomwear)],
       ['The weekly edit', category('Weekly Edit'), 'trio']],
-    ['Accessories', 'All accessories', category('Accessories'),
-      ['Accessories', caps], ['Pair with', categories(['T-shirts','Hoodies','Jackets'])],
-      [...(caps.find(([name]) => name === 'Signal Cap') || ['Accessories', category('Accessories')]), 'set5']],
     ['Outfits', 'View all outfits', outfits,
       ['Featured looks', looks.slice(0, 5)], ['More looks', looks.slice(5)],
       ['Shop outfits', outfits, 'crew']],
@@ -50,11 +46,9 @@ export default function DesktopNav() {
       : page === 'shop'
         ? cat === 'Offers'
           ? 'Sale'
-          : cat === 'Accessories'
-            ? 'Accessories'
-            : cat === 'Weekly Edit'
-              ? 'New in'
-              : 'Clothing'
+          : cat === 'Weekly Edit'
+            ? 'New in'
+            : 'Clothing'
         : !page && !params.has('product') && hash === '#drop'
           ? 'New in'
           : null

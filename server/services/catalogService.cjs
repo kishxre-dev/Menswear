@@ -71,22 +71,64 @@ function createCatalogService({ pool, catalog }) {
     sizes: catalog.sizes,
   }
 
+  const numericSku = catalog.sku
+  const variants = new Map()
+  catalog.sku = i => variants.get(Number(i))?.sku || numericSku(i)
   const customSizeMap = new Map()
   const customImageMap = new Map()
   const customGalleryMap = new Map()
   const customColorMap = new Map()
   const customMetaMap = new Map()
-  let removedSet = new Set()
+  let removedSet = new Set([18])
 
-  catalog.sizes = (i) => customSizeMap.get(i) || builtIn.sizes(i)
+  catalog.sizes = (i) => customSizeMap.get(i) || (i === oliveIndex ? ['28', '30', '32', '34', '36'] : builtIn.sizes(i))
   const getRemovedSet = () => removedSet
 
   async function syncRemovedFromDb() {
     const { rows } = await pool.query('SELECT idx FROM removed_products')
-    removedSet = new Set(rows.map((r) => r.idx))
+    removedSet = new Set([18, ...rows.map((r) => r.idx)])
+  }
+
+  // Older stores may already have custom products at the new variant default indices.
+  let navyIndex
+  let oliveIndex
+  async function reserveVariantIndices() {
+    const { rows: navyRows } = await pool.query(`
+      INSERT INTO catalog_slots (product_key, idx)
+      SELECT 'navy-corduroy-shirt', CASE WHEN EXISTS (
+        SELECT 1 FROM custom_products WHERE idx = 38
+      ) THEN (SELECT MAX(idx) + 1 FROM custom_products) ELSE 38 END
+      ON CONFLICT (product_key) DO UPDATE SET product_key = EXCLUDED.product_key
+      RETURNING idx
+    `)
+    navyIndex = navyRows[0].idx
+
+    const { rows: oliveRows } = await pool.query(`
+      INSERT INTO catalog_slots (product_key, idx)
+      SELECT 'olive-cargo-joggers', CASE WHEN EXISTS (
+        SELECT 1 FROM custom_products WHERE idx = 39
+      ) OR $1::int = 39 THEN GREATEST(COALESCE((SELECT MAX(idx) FROM custom_products), 0) + 1, $1::int + 1) ELSE 39 END
+      ON CONFLICT (product_key) DO UPDATE SET product_key = EXCLUDED.product_key
+      RETURNING idx
+    `, [navyIndex])
+    oliveIndex = oliveRows[0].idx
+
+    if (navyIndex === 38 && oliveIndex === 39) return
+    const fields = ['names', 'prices', 'mrp', 'types', 'tones', 'cuts', 'descriptions']
+    const navySnap = Object.fromEntries(fields.map(f => [f, builtIn[f][38]]))
+    const oliveSnap = Object.fromEntries(fields.map(f => [f, builtIn[f][39]]))
+    for (const field of fields) {
+      builtIn[field][38] = undefined
+      builtIn[field][39] = undefined
+    }
+    for (const field of fields) {
+      builtIn[field][navyIndex] = navySnap[field]
+      builtIn[field][oliveIndex] = oliveSnap[field]
+    }
   }
 
   async function syncCatalogFromDb() {
+    if (navyIndex === undefined || oliveIndex === undefined) await reserveVariantIndices()
     catalog.names.length = 0
     catalog.prices.length = 0
     catalog.mrp.length = 0
@@ -108,9 +150,14 @@ function createCatalogService({ pool, catalog }) {
     catalog.cuts.push(...builtIn.cuts)
     catalog.descriptions.push(...builtIn.descriptions)
 
-    const { rows: customs } = await pool.query('SELECT idx, data FROM custom_products ORDER BY idx ASC')
+    const { rows: customs } = await pool.query('SELECT idx, sku, data FROM custom_products ORDER BY idx ASC')
+    variants.clear()
+    variants.set(37, { base: 0, sku: 'OH-1B' })
+    variants.set(navyIndex, { base: 35, sku: 'OH-36B' })
+    variants.set(oliveIndex, { base: 30, sku: 'OH-31O' })
     for (const row of customs) {
       const p = row.data
+      if (Number.isInteger(p.baseIndex)) variants.set(row.idx, { base: p.baseIndex, sku: row.sku })
       catalog.names[row.idx] = p.name
       catalog.prices[row.idx] = p.price
       catalog.mrp[row.idx] = p.mrp
@@ -193,11 +240,14 @@ function createCatalogService({ pool, catalog }) {
       items: r.items,
       imageUrl: r.image_url || '',
     }))
-    return { builtInCount: builtIn.count, removed: [...removed], overrides, customs, outfits, updatedAt: Date.now() }
+    return { navyIndex, oliveIndex, variants: Object.fromEntries(variants), builtInCount: builtIn.count, removed: [...removed], overrides, customs, outfits, updatedAt: Date.now() }
   }
 
   return {
     builtIn,
+    variants,
+    numericSku,
+    isCustom: idx => !builtIn.names[idx],
     customImageMap,
     customGalleryMap,
     customColorMap,

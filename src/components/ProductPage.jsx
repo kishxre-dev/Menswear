@@ -5,7 +5,7 @@ import './ProductDetails.css'
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import {
-  names,
+  names, slug, removedProducts,
   prices,
   tones,
   cuts,
@@ -15,12 +15,51 @@ import {
   money,
   dealHTML,
   productGallery,
-  cardModelHTML, flatHTML, link, types, groups, moodItems,
+  colourVariants, productHeading, colors, swatches, flatHTML, link, types, groups, moodItems,
   isBottom,
   getSizes,
   apiPost,
 } from '../data/catalog'
 
+
+const historyKey = 'offhour.recentlyViewed.v1'
+
+const recentLimit = 6
+let sessionHistory = []
+
+function readViewedProducts(id) {
+  let stored = sessionHistory
+  try {
+    const saved = JSON.parse(localStorage.getItem(historyKey) || '[]')
+    if (Array.isArray(saved)) stored = saved
+  } catch {
+    // Keep session history when browser storage is blocked.
+  }
+  const available = new Map()
+  names.forEach((name, i) => {
+    if (name && i !== id && !removedProducts.has(i)) available.set(slug(i), i)
+  })
+  return [...new Set(stored)].filter(key => available.has(key)).slice(0, recentLimit).map(key => available.get(key))
+}
+
+function RecentlyViewed({ id, ...account }) {
+  const [products] = useState(() => readViewedProducts(id))
+
+  useEffect(() => {
+    sessionHistory = [id, ...products].slice(0, recentLimit + 1).map(slug)
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(sessionHistory))
+    } catch {
+      // Continue with the in-memory list if storage is unavailable.
+    }
+  }, [id, products])
+
+  // On the first visit the current item is the only genuine view.
+  return (
+    <ProductRow {...account} products={products.length ? products : [id]}
+      heading="Recently Viewed" sectionId="recent" carousel />
+  )
+}
 
 export default function ProductPage({ member, saved, onSaved, id, onShowModal, pushToCart, openBag }) {
   const [selected, setSelected] = useState('')
@@ -35,6 +74,8 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
 
   const sizeList = getSizes(id)
   const bottom = isBottom(id)
+  const vest = types[id] === 'Inners' && !bottom
+  const lowerBody = bottom || (!vest && groups.Bottomwear.includes(types[id]))
   const gallery = productGallery(id)
 
   const endSwipe = (event) => {
@@ -105,7 +146,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
   const { pairs, alternatives } = recommendations(id, stock)
   const occasion = Object.entries(moodItems).find(([, ids]) => ids.includes(id))?.[0]
   const fullText = `${names[id]} ${types[id]} ${tones[id]} ${cuts[id]} ${descriptions[id]}`.toLowerCase()
-  const fabric = fullText.includes('linen')
+  const fabric = vest ? 'Ribbed cotton' : fullText.includes('linen')
     ? '100% Linen'
     : fullText.includes('corduroy')
       ? 'Cotton Corduroy'
@@ -127,16 +168,16 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
         : fullText.includes('textured') || fullText.includes('corduroy')
           ? 'Textured'
           : 'Solid'
-  const sleeveOrFit = id === 18
+  const sleeveOrFit = vest ? 'Sleeveless' : id === 18
     ? 'Standard'
-    : bottom || groups.Bottomwear.includes(types[id])
-      ? 'Full Length'
+    : lowerBody
+      ? (types[id] === 'Inners' ? 'Mid-thigh' : 'Full Length')
       : fullText.includes('short sleeve') || fullText.includes('short-sleeve') || types[id] === 'T-shirts'
         ? 'Half Sleeve'
         : 'Full Sleeve'
-  const collarOrRise = id === 18
+  const collarOrRise = vest ? 'Scoop neck' : id === 18
     ? 'Curved Peak'
-    : bottom || groups.Bottomwear.includes(types[id])
+    : lowerBody
       ? 'Mid Rise'
       : types[id] === 'Hoodies'
         ? 'Hooded'
@@ -147,13 +188,13 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
             : fullText.includes('crew') || types[id] === 'T-shirts' || types[id] === 'Sweatshirts'
               ? 'Crew Neck'
               : 'Spread'
-  const genericName = types[id] === 'Accessories' ? 'Cap' : types[id].replace(/s$/, '')
+  const genericName = vest ? 'Vest' : types[id] === 'Inners' ? 'Boxer briefs' : types[id] === 'Accessories' ? 'Cap' : types[id].replace(/s$/, '')
   const highlights = [
     ['Pack of', '1'],
     ['Fabric', fabric],
-    [bottom || groups.Bottomwear.includes(types[id]) ? 'Length' : 'Sleeve', sleeveOrFit],
+    [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
     ['Pattern', pattern],
-    [bottom || groups.Bottomwear.includes(types[id]) ? 'Rise' : 'Collar', collarOrRise],
+    [lowerBody ? 'Rise' : 'Collar', collarOrRise],
     ['Colour', tones[id]],
   ]
   const specRows = [
@@ -163,9 +204,9 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
     ['Style Code', sku(id)],
     ['Fit', cuts[id]],
     ['Fabric', fabric],
-    [bottom || groups.Bottomwear.includes(types[id]) ? 'Length' : 'Sleeve', sleeveOrFit],
+    [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
     ['Pattern', pattern],
-    [bottom || groups.Bottomwear.includes(types[id]) ? 'Rise' : 'Collar', collarOrRise],
+    [lowerBody ? 'Rise' : 'Collar', collarOrRise],
     ['Fabric Care', id === 18 ? 'Spot Clean Only' : 'Gentle Machine Wash'],
     ['Colour', tones[id]],
     ['Suitable For', occasion || 'Everyday Wear'],
@@ -178,7 +219,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
     [stock ? 'In stock' : 'Sizes', stock ? availableSizes.join(' · ') || 'Sold out' : sizeList.join(' · ')],
   ]
   const account = {member,saved,onSaved}
-  const options = alternatives.filter(i => types[i] === types[id]).slice(0,3)
+  const variants = colourVariants(id)
   return (
     <main className="wrap store pdp">
       <div className="path">
@@ -226,13 +267,19 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
         </div>
         <div className="info">
           <div className="sku">{types[id]} &nbsp; / &nbsp; {sku(id)}</div>
-          <div className="nameLine"><h1 className="title">{names[id]}</h1><SaveProduct {...account} i={id}/></div>
+          <div className="nameLine"><h1 className="title">{productHeading(id)}</h1><SaveProduct {...account} i={id}/></div>
           <div className="amount" dangerouslySetInnerHTML={{ __html: dealHTML(id) + money(prices[id]) }} />
           <p>{descriptions[id]}</p>
-          <div className="shade">Colour · {tones[id]}</div>
-          {options.length>0 && <nav className="styles" aria-label="More styles in this category">
-            {[id,...options].map(i=><a key={i} href={link(i)} title={names[i]} aria-label={names[i]} aria-current={i===id?'page':undefined} dangerouslySetInnerHTML={{__html:cardModelHTML(i)}}/>)}
-          </nav>}
+          <div className="shade" aria-live="polite">{tones[id]}</div>
+          <div className="productColours" role="group" aria-label="Product colour">
+            {variants.map(i => (
+              <a key={i} href={i === id ? undefined : link(i)}
+                title={tones[i]} aria-label={tones[i]}
+                aria-current={i === id ? 'page' : undefined}>
+                <span style={{ backgroundColor: swatches[tones[i]] || swatches[colors[i]] || colors[i] }} />
+              </a>
+            ))}
+          </div>
           <div className="line">
             <b>{bottom ? 'Waist (inches)' : 'Select size'}</b>
             <button type="button" onClick={openGuide}>
@@ -281,7 +328,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           <div id="warning" role="alert">
             {warning}
           </div>
-          <details open>
+          <details>
             <summary>All details</summary>
             <div className="pdpDetailTabs" role="tablist" aria-label="Product detail sections">
               {[
@@ -345,15 +392,11 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
               </div>
             )}
           </details>
-          <details className="dispatch">
-            <summary>Delivery &amp; orders</summary>
-            <p>Free delivery across India. Enter your address at checkout and track delivery in <a href="?page=orders">My orders</a>. <a href="/?page=policies&policy=shipping">View consumer policies</a>.</p>
-          </details>
           <details>
             <summary>Fit &amp; care</summary>
             <p>{id === 18 ? 'One size. Spot clean gently and let the cap dry in its natural shape.' :
               bottom ? 'Measure around your usual waistband in inches. Compare with the waist of a pair that fits you well.' :
-              groups.Bottomwear.includes(types[id]) ? 'Compare the waistband and leg length with a pair you wear regularly.' :
+              lowerBody ? 'Compare the waistband and leg length with a pair you wear regularly.' :
               'Measure around the fullest part of your chest. For layering, allow room for a base layer.'}</p>
             <p>Follow the care label for washing and drying. Keep dark colours separate and avoid direct heat on prints or embroidery.</p>
           </details>
@@ -384,6 +427,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
         </div>
       </section>
       {!!pairs.length && <ProductRow {...account} products={pairs} heading="Wear it with" sectionId="pairing"/>}
+      <RecentlyViewed key={id} id={id} {...account} />
     </main>
   )
 }

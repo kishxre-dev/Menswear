@@ -1,0 +1,193 @@
+.igModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.igModalCard {
+  width: min(680px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background: #fff;
+  color: #111;
+  border: 1px solid #e2e2df;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.igModalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e6e6e4;
+}
+
+.igModalHead h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.igModalHead small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #626262;
+}
+
+.igSetupNote {
+  padding: 10px 12px;
+  border: 1px solid #e5d5a8;
+  background: #fffaf0;
+  color: #7c5800;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.igSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.igLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #555;
+}
+
+.igTextBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  color: #111;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.igThumbGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.igThumb {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 2px solid #e6e6e4;
+  background: #f4f4f2;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.igThumb.isSelected {
+  border-color: #111;
+  opacity: 1;
+}
+
+.igThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.igSlideNum {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.igEmpty {
+  margin: 0;
+  font-size: 13px;
+  color: #626262;
+}
+
+.igSection textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d4d4d1;
+  font-size: 13px;
+  line-height: 1.5;
+  font-family: inherit;
+  resize: vertical;
+  color: #111;
+}
+
+.igSection textarea:focus {
+  outline: none;
+  border-color: #111;
+}
+
+.igCharCount {
+  font-size: 11px;
+  color: #777;
+  text-align: right;
+}
+
+.igFeedback {
+  padding: 10px 12px;
+  font-size: 12px;
+  border: 1px solid #e6e6e4;
+}
+
+.igFeedback.ok {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.igFeedback.err {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.igModalFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e6e6e4;
+}
+
+@media (max-width: 600px) {
+  .igThumbGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

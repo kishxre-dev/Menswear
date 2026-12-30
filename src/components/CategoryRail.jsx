@@ -3,8 +3,9 @@ import { flatHTML } from '../data/catalog'
 import './CategoryRail.css'
 
 const categories = [
-  ['T-shirts', 2], ['Shirts', 5], ['Bottoms', 8, 'Pants'], ['Hoodies', 0],
+  ['T-shirts', 2], ['Shirts', 5], ['Hoodies', 0],
   ['Cargos', 7], ['Jackets', 4], ['Jeans', 6], ['Sweatshirts', 1],
+  ['Inner', null, 'Inners'],
 ]
 
 export default function CategoryRail() {
@@ -33,12 +34,20 @@ export default function CategoryRail() {
 
   return (
     <section className="merchRow categoryRail" aria-labelledby="categoryTitle">
-      <h2 id="categoryTitle">Shop by category</h2>
+      <div className="merchHead">
+        <h2 id="categoryTitle">Shop by Category</h2>
+      </div>
       <div className="categoryViewport">
         <div className="categoryTrack" ref={track}>
           {categories.map(([label, id, category = label]) => (
             <a key={label} href={'?page=shop&category=' + encodeURIComponent(category)}>
-              <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: flatHTML(id).replace(/url\(\/images\/(pieces|set3)\.webp/g, 'url(/products/cards/$1.webp') }} />
+              {id === null ? (
+                <div>
+                  <img src="/products/cards/core-ribbed-vest-front.webp" alt="" className="photo" style={{ objectFit: 'cover' }} />
+                </div>
+              ) : (
+                <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: flatHTML(id).replace(/url\(\/images\/(pieces|set3)\.webp/g, 'url(/products/cards/$1.webp') }} />
+              )}
               <span>{label}</span>
             </a>
           ))}

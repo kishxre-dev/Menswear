@@ -90,7 +90,7 @@ body .rw__intro .rw__title, body .rw__panel-title {font-family:var(--store-type)
   #finder .findGrid a, body .store .items .pack {line-height:1.4;overflow-wrap:break-word}
   body .store .related .caption {line-height:1.35;flex-wrap:wrap}
   body .store .related .recTitle {flex-wrap:wrap;gap:8px}
-  body .catalogue .items article > a {display:flex;flex-direction:column;height:100%;overflow-wrap:break-word}
+  body .catalogue .items article > a {display:block}
   body .catalogue .items article small {flex-grow:1}
   body .catalogue .items .cardPrice {display:flex;gap:5px;flex-wrap:wrap;line-height:1.4}
   body .ohFooter :is(a,p) {line-height:1.5}

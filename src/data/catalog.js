@@ -198,14 +198,14 @@ export const waist = ['28', '30', '32', '34', '36']
 export const moodItems = {
   'Weekly Edit': [20, 5, 13, 21, 11, 6],
   Formal: [20, 21, 9, 31, 34],
-  Casual: [5, 11, 12, 14, 10, 24, 26, 27, 28, 29, 35, 36],
-  Streetwear: [0, 37, 6, 15, 16, 17, 7, 8, 19, 25, 30, 32, 33],
-  Activewear: [22, 23, 30],
+  Casual: [5, 11, 12, 14, 10, 24, 26, 27, 28, 29, 35, 36, 38],
+  Streetwear: [0, 37, 6, 15, 16, 17, 7, 8, 19, 25, 30, 39, 32, 33],
+  Activewear: [22, 23, 30, 39],
 }
 export const groups = {
-  Collections: ['Formal', 'Casual', 'Streetwear', 'Activewear', 'Accessories'],
+  Collections: ['Formal', 'Casual', 'Streetwear', 'Activewear'],
   Topwear: ['Shirts', 'T-shirts', 'Hoodies', 'Sweatshirts', 'Jackets'],
-  Bottomwear: ['Jeans', 'Chinos', 'Cargos', 'Trousers', 'Joggers'],
+  Bottomwear: ['Jeans', 'Chinos', 'Cargos', 'Trousers', 'Joggers', 'Inners'],
 }
 export const colors = [
   'Black', 'Grey', 'Black', 'Red', 'Black', 'White',
@@ -227,12 +227,14 @@ export const colors = [
   'Green',
 ]
 export const swatches = {
+  Navy: '#101f3b',
   Blue: '#496994',
   Grey: '#888',
   Red: '#be2828',
   Beige: '#dbc8a7',
   Burgundy: '#682636',
   Green: '#244936',
+  Olive: '#556138',
   Yellow: '#d9a521',
 }
 
@@ -247,7 +249,35 @@ tones.push('Burgundy')
 cuts.push(cuts[0])
 descriptions.push('A relaxed burgundy pullover with a deep hood, ribbed cuffs and a front pocket.')
 colors.push('Burgundy')
+
+names.push('Navy Corduroy Shirt')
+prices.push(prices[35])
+mrp.push(mrp[35])
+types.push(types[35])
+tones.push('Navy')
+cuts.push(cuts[35])
+descriptions.push('A navy corduroy shirt with a chest pocket and sleeves you can roll to the elbow.')
+colors.push('Blue')
+
+names.push('Olive Cargo Joggers')
+prices.push(prices[30])
+mrp.push(mrp[30])
+types.push(types[30])
+tones.push('Olive')
+cuts.push(cuts[30])
+descriptions.push('Olive cargo joggers with flap side pockets and elastic cuffs. Built for all-day movement.')
+colors.push('Green')
 export const productImages = {
+  39: {
+    model: [1, 2, 3, 4].map(n => '/products/black-cargo-joggers-olive-model-' + n + '.webp'),
+    front: '/products/black-cargo-joggers-olive-front.webp',
+    back: '/products/black-cargo-joggers-olive-back.webp',
+  },
+  38: {
+    model: [1, 2, 3, 4].map(n => '/products/navy-corduroy-shirt-model-' + n + '.webp'),
+    front: '/products/navy-corduroy-shirt-front.webp',
+    back: '/products/navy-corduroy-shirt-back.webp',
+  },
   37: {
     model: ['/products/night-hoodie-burgundy-model-1.webp'],
     front: '/products/night-hoodie-burgundy-front.webp',
@@ -309,7 +339,7 @@ export const productImages = {
   },
 }
 
-export const sku = (i) => 'OH-' + String(i + 1).padStart(3, '0')
+export const sku = (i) => variantCodes.get(Number(i)) || 'OH-' + String(i + 1).padStart(3, '0')
 export const money = (i) => '₹' + i.toLocaleString('en-IN')
 export const slug = (i) => (names[i] || '').toLowerCase().replaceAll(' ', '-')
 export const link = (i) => '?product=' + encodeURIComponent(slug(i))
@@ -317,12 +347,86 @@ export const customSizesMap = new Map()
 export const customImagesMap = new Map()
 export const customGalleriesMap = new Map()
 export const customMetaMap = new Map()
-export const removedProducts = new Set()
+export const removedProducts = new Set([18])
+
+let navyIndex = 38
+let oliveIndex = 39
+const variantCodes = new Map([[37, 'OH-1B'], [navyIndex, 'OH-36B'], [oliveIndex, 'OH-31O']])
+const colourGroups = [[0, 37], [35, navyIndex], [30, oliveIndex]]
+
+function placeVariantSlots(nextNavy, nextOlive) {
+  if (nextNavy === navyIndex && nextOlive === oliveIndex) return
+  const fields = [names, prices, mrp, types, tones, cuts, descriptions, colors, productImages]
+  const navySnap = fields.map(f => f[navyIndex])
+  const oliveSnap = fields.map(f => f[oliveIndex])
+  for (const field of fields) {
+    delete field[navyIndex]
+    delete field[oliveIndex]
+  }
+  fields.forEach((field, idx) => {
+    field[nextNavy] = navySnap[idx]
+    field[nextOlive] = oliveSnap[idx]
+  })
+  moodItems.Casual = moodItems.Casual.map(i => i === navyIndex ? nextNavy : i)
+  moodItems.Streetwear = moodItems.Streetwear.map(i => i === oliveIndex ? nextOlive : i)
+  moodItems.Activewear = moodItems.Activewear.map(i => i === oliveIndex ? nextOlive : i)
+  colourGroups[1] = [35, nextNavy]
+  colourGroups[2] = [30, nextOlive]
+  navyIndex = nextNavy
+  oliveIndex = nextOlive
+}
+
+export function productHeading(id) {
+  const base = colourGroups.find(ids => ids.includes(id))?.[0] ?? id
+  const name = (names[base] || names[id]).trim()
+  const colour = tones[id]?.trim()
+  if (!colour) return name
+
+  const tone = tones[base]?.trim().toLowerCase() || colour.toLowerCase()
+  const lower = name.toLowerCase()
+  let style = name
+  if (lower.startsWith(tone + ' ')) {
+    style = name.slice(tone.length).trim()
+  } else if (lower.endsWith(' ' + tone)) {
+    style = name.slice(0, -tone.length).replace(/[\s/-]+$/, '')
+  }
+  return style + ' \u2013 ' + colour
+}
+
+export function isColourVariant(id) {
+  return variantCodes.has(id)
+}
+
+export function colourVariants(id) {
+  const group = colourGroups.find(ids => ids.includes(id)) || [id]
+  return group.filter(i => names[i] && !removedProducts.has(i))
+}
 let lastCatalogSig = ''
 
 export function applyDynamicCatalog(payload) {
   if (!payload) return false
+  const customs = payload.customs || []
+  const nextNavy = payload.navyIndex ?? (customs.some(p => p.idx === 38) ? Math.max(...customs.map(p => p.idx)) + 1 : 38)
+  const nextOlive = payload.oliveIndex ?? ((customs.some(p => p.idx === 39) || nextNavy === 39) ? Math.max(...customs.map(p => p.idx), nextNavy) + 1 : 39)
+  placeVariantSlots(nextNavy, nextOlive)
+  if (payload.variants) {
+    colourGroups.length = 0
+    variantCodes.clear()
+    for (const [key, variant] of Object.entries(payload.variants)) {
+      const idx = Number(key)
+      variantCodes.set(idx, variant.sku)
+      let group = colourGroups.find(ids => ids[0] === variant.base)
+      if (!group) {
+        group = [variant.base]
+        colourGroups.push(group)
+      }
+      group.push(idx)
+    }
+  }
   const nextSig = JSON.stringify({
+    variants: payload.variants,
+    navyIndex,
+    oliveIndex,
     removed: payload.removed || [],
     customs: payload.customs || [],
     overrides: payload.overrides || [],
@@ -332,6 +436,7 @@ export function applyDynamicCatalog(payload) {
   lastCatalogSig = nextSig
 
   removedProducts.clear()
+  removedProducts.add(18)
   if (Array.isArray(payload.removed)) {
     payload.removed.forEach((idx) => removedProducts.add(idx))
   }
@@ -416,7 +521,7 @@ export async function refreshCatalog() {
 export const isBottom = (i) => {
   const custom = customSizesMap.get(i)
   if (custom) return custom[0] === '28'
-  return (i >= 6 && i < 12) || i === 21 || i === 30 || i === 34
+  return (i >= 6 && i < 12) || i === 21 || i === 30 || i === 34 || i === oliveIndex
 }
 export const getSizes = (i) => {
   if (customSizesMap.has(i)) return customSizesMap.get(i)
@@ -510,6 +615,7 @@ export function wornHTML(i) {
 
 // Card framing is specific to the source photo. Galleries keep the original frame.
 export function cardModelHTML(i) {
+  if (types[i] === 'Inners') return flatHTML(i)
   if (customImagesMap.has(i) || customGalleriesMap.has(i)) return wornHTML(i)
 
   const bottom = isBottom(i) || types[i] === 'Joggers'
@@ -522,7 +628,7 @@ export function cardModelHTML(i) {
   } else if (i === 25) {
     image = '/images/ash-hoodie-model.webp'
     crop = 'center top/auto 136%'
-  } else if (i >= 27 && i <= 36) {
+  } else if ((i >= 27 && i <= 36) || i === navyIndex || i === oliveIndex) {
     image = productImages[i].model[0]
     crop = bottom ? 'center bottom/auto 166%' : 'center top/auto 168%'
   } else {
@@ -548,7 +654,7 @@ export function productGallery(i) {
   if (customGal && customGal.length) {
     return customGal.map((g) => ({
       label: g.label || 'Photo',
-      html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} ${g.label || ''}" style="background:url(${g.url}) center/contain no-repeat #e1dfdd"></div>`,
+      html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} ${g.label || ''}" style="background:url(${g.url}) center/${g.url.startsWith('/products/blue-oxford-shirt-') ? 'cover' : 'contain'} no-repeat #e1dfdd"></div>`,
     }))
   }
   if (i === 26) {

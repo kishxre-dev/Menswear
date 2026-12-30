@@ -1,6 +1,6 @@
 import './Footer.css'
 
-const faqCategories = ['Hoodies', 'Sweatshirts', 'T-shirts', 'Shirts', 'Jackets', 'Jeans', 'Cargos', 'Trousers', 'Chinos', 'Accessories', 'Joggers']
+const faqCategories = ['Hoodies', 'Sweatshirts', 'T-shirts', 'Shirts', 'Jackets', 'Jeans', 'Cargos', 'Trousers', 'Chinos', 'Joggers']
 
 export function ShoppingHelp() {
   return (

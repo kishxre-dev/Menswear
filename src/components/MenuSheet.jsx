@@ -9,6 +9,7 @@ export default function MenuSheet({ dialogRef, member, onAbout, onSearch }) {
     const sheet = dialogRef.current
     if (!sheet) return
     const onClose = () => {
+      sheet.querySelectorAll('details[open]').forEach(group => { group.open = false })
       document.querySelector('[aria-label=Menu]')?.setAttribute('aria-expanded', 'false')
     }
     const onClick = (e) => {
@@ -17,7 +18,7 @@ export default function MenuSheet({ dialogRef, member, onAbout, onSearch }) {
         onAbout()
         return
       }
-      if (e.target.closest('a,.sheetTop button') || (e.target === sheet && e.clientX > sheet.getBoundingClientRect().right)) {
+      if (e.target.closest('a,[data-close-menu]') || (e.target === sheet && e.clientX > sheet.getBoundingClientRect().right)) {
         sheet.close()
       }
     }
@@ -38,38 +39,42 @@ export default function MenuSheet({ dialogRef, member, onAbout, onSearch }) {
 
   return (
     <dialog ref={dialogRef} id="menuSheet" aria-label="Main menu">
-      <div className="sheetTop">
-        <button type="button" aria-label="Search categories and products" onClick={() => { dialogRef.current.close(); onSearch() }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <div className="drawerBar">
+        <a href="?" aria-label="OFFHOUR home">OFFHOUR</a>
+        <button type="button" data-close-menu="" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg>
         </button>
-        <button type="button" aria-label="Close menu">×</button>
       </div>
-      <nav className="sheetLinks" aria-label="Shop">
-        <a href="?">Home</a>
-        <a href="?#drop">New arrivals</a>
-        <a href="?page=outfits">Outfits</a>
+      <button type="button" className="drawerSearch" onClick={() => { dialogRef.current.close(); onSearch() }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        Search products
+      </button>
+      <nav className="drawerShop" aria-label="Shop">
+        <a href="/#drop">New in</a>
         <a href="?page=shop">Shop all</a>
         {Object.entries(groups).map(([name, values]) => (
-          <details key={name}>
+          <details key={name} name="shop-group">
             <summary>{name}</summary>
-            {values.map(t => <a key={t} href={catUrl(t)}>{t}</a>)}
+            <div>{values.map(t => <a key={t} href={catUrl(t)}>{t}</a>)}</div>
           </details>
         ))}
-        <a className="sheetOffer" href={catUrl('Offers')}>Offers</a>
+        <a href="?page=outfits">Outfits</a>
+        <a className="drawerSale" href={catUrl('Offers')}>Sale</a>
       </nav>
-      <div className="sheetAccount">
-        <a href="?page=orders">My orders</a>
-        <a href={catUrl('Wishlist')}>Wishlist</a>
-        <button type="button" data-about="">
-          About OFFHOUR
-        </button>
-        {member?.logged ? (
-          <button type="button" data-logout="" onClick={handleLogout}>
-            Log out
-          </button>
-        ) : (
-          <a href="?page=orders">Log in / Register</a>
-        )}
+      <nav className="drawerAccount" aria-label="Account">
+        <a href={catUrl('Wishlist')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg>
+          Wishlist
+        </a>
+        <a href="?page=orders">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+          My orders
+        </a>
+      </nav>
+      <div className="drawerFoot">
+        <button type="button" data-about="">About OFFHOUR</button>
+        {member?.logged ? <button type="button" onClick={handleLogout}>Log out</button>
+          : <a href="?page=orders">Log in / Register</a>}
       </div>
     </dialog>
   )

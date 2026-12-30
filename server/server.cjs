@@ -6,6 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } = require('node:crypto')
 const catalog = require('./catalog.cjs')
+const { variantCode } = require('../src/data/variantCode.mjs')
 const { pool, DATABASE_URL, withTransaction, initSchema } = require('./db.cjs')
 const { httpError, rateLimit, createAuthMiddleware } = require('./middleware/auth.cjs')
 const { createCatalogService } = require('./services/catalogService.cjs')
@@ -37,6 +38,7 @@ const {
   getRemovedSet,
   syncRemovedFromDb,
   syncCatalogFromDb,
+  isCustom,
   publicCatalog,
   saveDataUrlImage,
   resolveGalleryInput,
@@ -73,6 +75,7 @@ function buildAdminSnapshot(orders, stock, { customers = [], bestSellers = [], s
     products.push({
       idx: i,
       sku: s,
+      baseIndex: catalogSvc.variants.get(i)?.base,
       name: catalog.names[i],
       price,
       mrp: mrpVal,
@@ -94,7 +97,7 @@ function buildAdminSnapshot(orders, stock, { customers = [], bestSellers = [], s
       featured: Boolean(meta.featured),
       imageUrl: customImageMap.get(i) || '',
       gallery: customGalleryMap.get(i) || [],
-      isCustom: i >= builtIn.count,
+      isCustom: isCustom(i),
       removed: removed.has(i),
       totalStock,
     })
@@ -187,7 +190,7 @@ async function cancel(order) {
   if (order.status === 'Cancelled') return
   await withTransaction(async (client) => {
     for (const x of order.lines) {
-      await client.query('UPDATE stock SET qty = qty + 1 WHERE sku = $1 AND size = $2', [x.sku, x.size])
+      await client.query('UPDATE stock SET qty = qty + 1 WHERE sku = $1 AND size = $2', [catalogSvc.variants.get(x.i)?.sku || x.sku, x.size])
     }
     order.status = 'Cancelled'
     await client.query('UPDATE orders SET status = $2, url = $3 WHERE id = $1', [
@@ -270,6 +273,10 @@ async function api(apiPath, data, req, res) {
   }
   if (apiPath.startsWith('/api/admin')) {
     await requireAdmin(req)
+    if (apiPath.startsWith('/api/admin/instagram/')) {
+      const { handleInstagramAdmin } = require('./integrations/instagram.cjs')
+      return handleInstagramAdmin(apiPath, data, audit)
+    }
     if (apiPath.endsWith('/stock')) {
       if (!Number.isInteger(data.qty) || data.qty < 0 || data.qty > 99999) throw Error('Invalid stock count')
       if (data.color) {
@@ -360,7 +367,20 @@ async function api(apiPath, data, req, res) {
       if (!description) throw Error('Enter a product description')
 
       const nextIdx = Math.max(catalog.names.length, builtIn.count)
-      const newSku = catalog.sku(nextIdx)
+      const baseIndex = data.baseIndex === '' || data.baseIndex == null ? null : Number(data.baseIndex)
+      let newSku = catalog.sku(nextIdx)
+      if (baseIndex !== null) {
+        if (!Number.isInteger(baseIndex) || !catalog.names[baseIndex] || catalogSvc.variants.has(baseIndex) ||
+            getRemovedSet().has(baseIndex) || catalog.types[baseIndex] !== type) {
+          throw Error('Select a base product in the same category')
+        }
+        const used = new Set([...catalogSvc.variants.values()].map(v => v.sku))
+        newSku = variantCode(baseIndex, color, used)
+        if (!newSku) throw Error('Select a primary colour')
+        if (catalog.names.some(n => n && n.toLowerCase() === name.toLowerCase())) {
+          throw Error('Include the colour in a unique product name')
+        }
+      }
       const { gallery, imageUrl } = await resolveGalleryInput(
         newSku,
         data.images,
@@ -368,6 +388,7 @@ async function api(apiPath, data, req, res) {
         data.extraImages
       )
       const record = {
+        baseIndex,
         name,
         price,
         mrp: mrpVal,
@@ -496,7 +517,10 @@ async function api(apiPath, data, req, res) {
       const idx = Number(data.idx)
       if (!Number.isInteger(idx) || !catalog.names[idx]) throw Error('Unknown product')
       const skuCode = catalog.sku(idx)
-      if (idx >= builtIn.count) {
+      if ([...catalogSvc.variants.values()].some(v => v.base === idx)) {
+        throw Error('Remove linked colour variants before deleting the base product')
+      }
+      if (isCustom(idx)) {
         await withTransaction(async (client) => {
           await client.query('DELETE FROM custom_products WHERE idx = $1', [idx])
           await client.query('DELETE FROM product_overrides WHERE idx = $1', [idx])
@@ -811,6 +835,22 @@ app.get('/api/admin/me', async (req, res) => {
   res.json({ authenticated, role: authenticated ? 'admin' : null })
 })
 
+app.get('/api/search-rankings', async (req, res) => {
+  const { rows } = await pool.query(`
+    SELECT (item->>'i')::int AS product,
+      COUNT(DISTINCT o.id)::int AS frequent,
+      (COUNT(DISTINCT o.id) FILTER (WHERE o.date >= NOW() - INTERVAL '7 days'))::int AS trending
+    FROM orders o, jsonb_array_elements(o.lines) AS item
+    WHERE o.status IN ('Confirmed', 'Packed', 'Shipped', 'Delivered')
+    GROUP BY (item->>'i')::int
+  `)
+  res.set('Cache-Control', 'public, max-age=300').json(
+    Object.fromEntries(['frequent', 'trending'].map(key => [
+      key, rows.filter(row => row[key] > 0).sort((a,b) => b[key] - a[key] || b.product - a.product).map(row => row.product)
+    ]))
+  )
+})
+
 app.get('/api/bestsellers', async (req, res) => {
   const { rows } = await pool.query(`
     SELECT (item->>'i')::int AS product, COUNT(*)::int AS cnt
@@ -971,11 +1011,66 @@ app.use((req, res) => {
   res.status(404).set('Content-Type', 'text/html; charset=utf-8').send('<h1>Page not found</h1><a href="/">OFFHOUR home</a>')
 })
 
+async function seedProduct(key, details) {
+  const gallery = ['model-1', 'model-2', 'model-3', 'model-4', 'front', 'back'].map((view, index) => ({
+    slot: index === 0 ? 'model' : view,
+    label: index < 4 ? 'On model ' + (index + 1) : view === 'front' ? 'Front' : 'Back',
+    url: '/products/' + key + '-' + view + '.webp',
+  }))
+  const product = { ...details, gallery, imageUrl: gallery[4].url }
+  // Seed once so admin edits and deletions survive restarts.
+  await withTransaction(async client => {
+    const slots = await client.query('SELECT MAX(idx) AS highest FROM catalog_slots')
+    const idx = Math.max(catalog.names.length, slots.rows[0].highest + 1)
+    const result = await client.query(
+      'INSERT INTO catalog_slots (product_key, idx) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [key, idx]
+    )
+    if (!result.rowCount) return
+    await client.query('INSERT INTO custom_products (idx, sku, data) VALUES ($1, $2, $3::jsonb)',
+      [idx, Number.isInteger(details.baseIndex)
+        ? variantCode(details.baseIndex, details.color, new Set([...catalogSvc.variants.values()].map(v => v.sku)))
+        : catalog.sku(idx), JSON.stringify(product)])
+  })
+}
+
 async function start() {
   await initSchema()
   await syncCatalogFromDb()
+  const oxford = 31
+  await seedProduct('blue-oxford-shirt', {
+    baseIndex: oxford, name: 'Blue Oxford Shirt', brand: 'OFFHOUR', type: 'Shirts',
+    price: catalog.prices[oxford], mrp: catalog.mrp[oxford], cut: catalog.cuts[oxford],
+    sizes: catalog.sizes(oxford), tone: 'Blue', color: 'Blue', colors: ['Blue'],
+    sleeve: 'Full Sleeve', collar: 'Button-down', fabric: 'Oxford', status: 'published',
+    description: 'A blue Oxford shirt with a button-down collar, chest pocket and curved hem.',
+  })
+  await seedProduct('core-boxer-briefs', {
+    name: 'Core Boxer Briefs', brand: 'OFFHOUR', type: 'Inners', subcategory: 'Boxer briefs',
+    price: 499, mrp: 499, tone: 'Black', color: 'Black', colors: ['Black'],
+    cut: 'Close fit', fabric: 'Cotton blend', sizes: ['28', '30', '32', '34', '36'],
+    description: 'Black mid-thigh boxer briefs with flat seams and a soft elastic waistband.',
+    status: 'published',
+  })
+  await seedProduct('core-ribbed-vest', {
+    name: 'Core Ribbed Vest', brand: 'OFFHOUR', type: 'Inners', subcategory: 'Vest',
+    price: 399, mrp: 399, tone: 'White', color: 'White', colors: ['White'],
+    cut: 'Close fit', fabric: 'Ribbed cotton', sleeve: 'Sleeveless', collar: 'Scoop neck',
+    sizes: ['S', 'M', 'L', 'XL', 'XXL'], status: 'published',
+    description: 'A white ribbed cotton vest with wide shoulder straps, a scoop neck and a straight hem.',
+  })
+  await syncCatalogFromDb()
   await syncRemovedFromDb()
 
+  // Rename only the two legacy variant keys. Preserve all quantities and order history.
+  await withTransaction(async client => {
+    for (const [idx, variant] of catalogSvc.variants) {
+      if (isCustom(idx)) continue
+      const params = [variant.sku, catalogSvc.numericSku(idx)]
+      await client.query('UPDATE stock SET sku = $1 WHERE sku = $2', params)
+      await client.query('UPDATE variant_stock SET sku = $1 WHERE sku = $2', params)
+    }
+  })
   const skus = []
   const sizes = []
   const qtys = []

@@ -3,23 +3,37 @@ header.siteHeader.minimalNav .headerInner{display:grid;grid-template-columns:1fr
 .minimalNav .navEnd{justify-content:flex-end}
 .minimalNav .navStart button:first-child{text-transform:uppercase;font:500 13px Arial;letter-spacing:.06em}
 .minimalNav :is(.navStart,.navEnd) :is(a,button){display:grid;place-items:center;position:relative;min-height:44px;min-width:26px;color:inherit}
-.minimalNav svg,#menuSheet .sheetTop svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.3;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.minimalNav svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.3;fill:none;stroke-linejoin:round;stroke-linecap:round}
 .minimalNav .minimalBrand{text-align:center;color:inherit;font:700 clamp(21px,2.25vw,38px)/1 Arial,sans-serif;letter-spacing:.09em}
 .minimalBrand span{display:block;font:400 10px/1 Arial;letter-spacing:.22em;text-transform:uppercase;margin-top:5px}
 .minimalNav sup{position:absolute;top:0;right:-7px;background:#d8002a;color:white;border-radius:50%;min-width:18px;height:18px;display:grid;place-items:center;font:11px Arial}
-dialog#menuSheet{margin:0 auto 0 0;width:min(400px,88vw);padding:0 30px;box-shadow:12px 0 35px #0001}
-dialog#menuSheet::backdrop{background:#0004}
-dialog#menuSheet[open]{animation:minimalMenuIn .3s ease-out}
+
+header.minimalNav .navStart button[aria-controls=menuSheet]{width:44px;height:44px;margin-left:-11px;display:grid;place-items:center}
+header.minimalNav .navStart button svg{width:22px;height:22px;stroke-width:1.6}
+dialog#menuSheet{inset:0;margin:0 auto 0 0;box-sizing:border-box;width:min(410px,90vw);max-width:none;height:100dvh;max-height:none;padding:0 22px;background:#fff;color:#111;border:0;border-radius:0;overflow:auto;overscroll-behavior:contain}
+dialog#menuSheet::backdrop{background:#0006}
+dialog#menuSheet[open]{display:flex;flex-direction:column;animation:minimalMenuIn .26s cubic-bezier(.22,.7,.25,1)}
 @keyframes minimalMenuIn{from{transform:translateX(-100%)}to{transform:none}}
-#menuSheet .sheetTop{padding:18px 0 24px;border:0;position:sticky}
-#menuSheet .sheetTop button{width:40px;height:44px;font:25px Arial;justify-content:center}
-#menuSheet .sheetLinks{padding:0 0 24px}
-#menuSheet .sheetLinks :is(a,summary){font:500 14px/1.3 Arial;text-transform:uppercase;min-height:38px!important;height:auto;padding:7px 0;border:none}
-#menuSheet .sheetLinks>a:after{content:none}
-#menuSheet .sheetLinks details a{padding-left:18px;color:#666;text-transform:none}
-#menuSheet .sheetLinks summary:after{margin-left:auto;font-size:18px}
-#menuSheet .sheetAccount{background:white;border-top:1px solid #ddd;padding:12px 0;display:flex;flex-direction:column}
-#menuSheet .sheetAccount :is(a,button){min-height:38px;font-size:13px;justify-content:flex-start}
+#menuSheet>*{flex:none}
+#menuSheet svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#menuSheet .drawerBar,#menuSheet .drawerFoot{display:flex;align-items:center;justify-content:space-between;background:white}
+#menuSheet .drawerBar{position:sticky;top:0;z-index:2;min-height:64px;padding-top:env(safe-area-inset-top)}
+#menuSheet .drawerBar a{font-size:22px;font-weight:800;letter-spacing:-.055em}
+#menuSheet .drawerBar button{display:grid;place-items:center;width:44px;height:44px;margin-right:-12px}
+#menuSheet .drawerSearch{display:flex;align-items:center;gap:12px;background:#f4f4f4;color:#585858;padding:0 14px;height:46px;font-size:14px;margin-bottom:14px}
+#menuSheet .drawerShop>a,#menuSheet summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;font:700 22px/1.1 var(--display);text-transform:uppercase;cursor:pointer;list-style:none}
+#menuSheet .drawerShop>*{border-bottom:1px solid #e6e6e6}
+#menuSheet summary::-webkit-details-marker{display:none}
+#menuSheet .drawerShop>a:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg);margin-right:6px}
+#menuSheet summary:after{content:'+';font:22px Arial;width:18px;text-align:center}
+#menuSheet details[open] summary:after{content:'−'}
+#menuSheet details div,#menuSheet .drawerAccount{display:grid;grid-template-columns:1fr 1fr;padding-bottom:12px}
+#menuSheet details a,#menuSheet .drawerAccount a{display:flex;align-items:center;gap:9px;font-size:14px;min-height:44px}
+#menuSheet .drawerSale{color:#bc1825}
+#menuSheet .drawerAccount{padding-block:16px}
+#menuSheet .drawerFoot{margin-top:auto;border-top:1px solid #ddd;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:13px}
+#menuSheet .drawerFoot>*{display:flex;align-items:center;min-height:44px}
+#menuSheet .drawerFoot>:last-child{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:600px){
  header.siteHeader.minimalNav .headerInner{padding:0 12px;gap:5px}
  .minimalNav .navStart,.minimalNav .navEnd{gap:8px}
@@ -29,9 +43,9 @@ dialog#menuSheet[open]{animation:minimalMenuIn .3s ease-out}
  .minimalNav svg{width:18px;height:18px}
  .minimalNav :is(.navStart,.navEnd) :is(a,button){min-width:22px}
  .minimalNav sup{min-width:15px;height:15px;font-size:10px;right:-4px}
- dialog#menuSheet{padding:0 24px}
+
 }
 @media(prefers-reduced-motion:reduce){dialog#menuSheet[open]{animation:none}}
 
-#menuSheet .sheetAccount > :nth-child(even){justify-content:flex-start}
+
 

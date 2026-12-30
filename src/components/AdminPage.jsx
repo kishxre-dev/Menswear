@@ -641,6 +641,7 @@ export default function AdminPage() {
                 </div>
                 <ProductForm
                   key="new-product-form"
+                  products={products}
                   initial={createBlankProduct()}
                   submitLabel="Publish Product"
                   saving={savingProduct}

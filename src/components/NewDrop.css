@@ -68,7 +68,7 @@ body .merchRow .merchHead h2 {
 @keyframes photoReveal {from{opacity:0}to{opacity:1}}
 
 @media (max-width: 760px) {
-  body :is(#drop, #similar, #pairing).merchRow .merchGrid {
+  body :is(#drop, #similar, #pairing, #recent).merchRow .merchGrid {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 40%;
@@ -81,7 +81,7 @@ body .merchRow .merchHead h2 {
     scrollbar-width: none;
   }
 
-  :is(#drop, #similar, #pairing) .merchGrid::-webkit-scrollbar {
+  :is(#drop, #similar, #pairing, #recent) .merchGrid::-webkit-scrollbar {
     display: none;
   }
 }

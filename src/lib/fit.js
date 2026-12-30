@@ -1,6 +1,6 @@
 import { flyToBag } from '../lib/flyToBag'
 import {
-  names, removedProducts,
+  names, colourVariants,
   prices,
   mrp,
   types,
@@ -27,7 +27,7 @@ export function fitItemHTML(i, quick = false) {
       <span><small>${escHTML(types[i])} · ${escHTML(tones[i])}</small><strong>${escHTML(names[i])}</strong>${price}<em>Quick view ↗</em></span>
     </button>${sizeControls}<button class="fitAdd" data-buy="${i}">Add to bag</button></div>`
 
-  const variants = [0, 37].filter(id => names[id] && !removedProducts.has(id))
+  const variants = colourVariants(Number(i))
   const hasColours = variants.length > 1 && variants.includes(Number(i))
   return `<div class="fitItem" data-item="${i}">
     <div class="qMedia">

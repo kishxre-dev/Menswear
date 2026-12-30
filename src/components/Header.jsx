@@ -9,10 +9,7 @@ export default function Header({ route, isShop, cartCount, member, onOpenSearch,
       <div className="headerInner">
         <DesktopNav />
         <div className="navStart">
-          <button type="button" aria-label="Menu" aria-controls="menuSheet" aria-expanded="false" onClick={onOpenMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
-          <a aria-label="Wishlist" href="?page=shop&category=Wishlist">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg>
-          </a>
+          <button type="button" aria-label="Menu" aria-controls="menuSheet" aria-expanded="false" onClick={onOpenMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h14"/></svg></button>
         </div>
         <a href="?" className="minimalBrand" aria-label="OFFHOUR home">OFFHOUR</a>
         <div className="navEnd">

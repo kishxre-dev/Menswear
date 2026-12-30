@@ -97,6 +97,11 @@ async function initSchema() {
       data JSONB NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS catalog_slots (
+      product_key TEXT PRIMARY KEY,
+      idx INTEGER UNIQUE NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS product_overrides (
       idx INTEGER PRIMARY KEY,
       data JSONB NOT NULL

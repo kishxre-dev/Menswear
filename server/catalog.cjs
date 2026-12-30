@@ -143,7 +143,7 @@ cuts.push('Oversized')
 descriptions.push('A sage linen short-sleeve hoodie with drawstrings and a kangaroo pocket. Light, relaxed, made for warm days.')
 
 const priorSizes2=module.exports.sizes
-module.exports.sizes=i=>(i===30||i===34)?['28','30','32','34','36']:priorSizes2(i)
+module.exports.sizes=i=>(i===30||i===34||i===39)?['28','30','32','34','36']:priorSizes2(i)
 
 names.push('Night Hoodie - Burgundy')
 prices.push(prices[0])
@@ -152,3 +152,19 @@ types.push(types[0])
 tones.push('Burgundy')
 cuts.push(cuts[0])
 descriptions.push('A relaxed burgundy pullover with a deep hood, ribbed cuffs and a front pocket.')
+
+names.push('Navy Corduroy Shirt')
+prices.push(prices[35])
+mrp.push(mrp[35])
+types.push(types[35])
+tones.push('Navy')
+cuts.push(cuts[35])
+descriptions.push('A navy corduroy shirt with a chest pocket and sleeves you can roll to the elbow.')
+
+names.push('Olive Cargo Joggers')
+prices.push(prices[30])
+mrp.push(mrp[30])
+types.push(types[30])
+tones.push('Olive')
+cuts.push(cuts[30])
+descriptions.push('Olive cargo joggers with flap side pockets and elastic cuffs. Built for all-day movement.')

@@ -1,3 +1,4 @@
+import { variantCode } from '../../data/variantCode.mjs'
 import { useState } from 'react'
 import { Star, Upload, X } from 'lucide-react'
 
@@ -12,7 +13,7 @@ export const CATEGORIES = [
   'Cargos',
   'Trousers',
   'Joggers',
-  'Accessories',
+  'Inners',
 ]
 
 export const COLORS = ['Black', 'White', 'Grey', 'Blue', 'Green', 'Red', 'Beige', 'Burgundy', 'Yellow']
@@ -116,7 +117,7 @@ function readImageFile(file) {
   })
 }
 
-export default function ProductForm({ initial, submitLabel, saving, onSubmit, onCancel, onError }) {
+export default function ProductForm({ products, initial, submitLabel, saving, onSubmit, onCancel, onError }) {
   const [form, setForm] = useState(() => ({
     ...createBlankProduct(),
     ...initial,
@@ -126,6 +127,11 @@ export default function ProductForm({ initial, submitLabel, saving, onSubmit, on
     images: { ...BLANK_IMAGES, ...(initial?.images || {}) },
     extraImages: initial?.extraImages || [],
   }))
+
+  const isVariant = products && form.baseIndex != null && form.baseIndex !== ''
+  const preview = isVariant
+    ? variantCode(form.baseIndex, form.color, new Set(products.map(p => p.sku)))
+    : ''
 
   const priceNum = Number(form.price) || 0
   const mrpNum = Number(form.mrp) || priceNum
@@ -140,6 +146,10 @@ export default function ProductForm({ initial, submitLabel, saving, onSubmit, on
   }
 
   const toggleColor = (c) => {
+    if (isVariant) {
+      setForm(prev => ({ ...prev, colors: [c], color: c }))
+      return
+    }
     setForm((prev) => {
       const exists = prev.colors.includes(c)
       const next = exists ? prev.colors.filter((x) => x !== c) : [...prev.colors, c]
@@ -212,6 +222,25 @@ export default function ProductForm({ initial, submitLabel, saving, onSubmit, on
 
   return (
     <form className="ohFormGrid" onSubmit={handleSubmit}>
+      {products && (
+        <label className="ohFormField full">
+          Colour variant of
+          <select value={form.baseIndex ?? ''} onChange={event => {
+            const value = event.target.value
+            const base = products.find(p => String(p.idx) === value)
+            setForm(prev => base ? {
+              ...prev, baseIndex: base.idx, type: base.type, brand: base.brand,
+              cut: base.cut, price: base.price, mrp: base.mrp, sizes: base.sizes,
+              colors: [prev.color],
+            } : { ...prev, baseIndex: '' })
+          }}>
+            <option value="">New standalone product</option>
+            {products.filter(p => !p.removed && p.baseIndex == null).map(p => (
+              <option key={p.idx} value={p.idx}>{p.sku} — {p.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="ohFormField">
         Product Name
         <input
@@ -234,7 +263,7 @@ export default function ProductForm({ initial, submitLabel, saving, onSubmit, on
 
       <label className="ohFormField">
         Category
-        <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+        <select disabled={isVariant} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -348,7 +377,8 @@ export default function ProductForm({ initial, submitLabel, saving, onSubmit, on
       </label>
 
       <div className="ohFormField full">
-        <span>Available Colours (primary: {form.color})</span>
+        <span>{isVariant ? 'Variant colour' : 'Available Colours'} (primary: {form.color})</span>
+        {isVariant && <strong aria-live="polite">Product code: {preview}</strong>}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
           {COLORS.map((c) => {
             const active = form.colors.includes(c)

@@ -62,11 +62,16 @@ export function NewIn(props) {
 }
 
 function cardImage(html) {
+  if (html.includes('/products/blue-oxford-shirt-')) return html
   return html.replace(/url\(\/products\/([a-z0-9-]+-(?:front|model-1)\.webp)\)/g, 'url(/products/cards/$1)')
 }
 
 function modelImage(i) {
   const model = customGalleriesMap.get(i)?.findIndex(photo => photo.slot === 'model')
+  const url = customGalleriesMap.get(i)?.[model]?.url
+  if (url === '/products/blue-oxford-shirt-model-1.webp') {
+    return productGallery(i)[model].html.replace('center/cover', 'center top/auto 168%')
+  }
   return model >= 0 ? productGallery(i)[model].html : cardModelHTML(i)
 }
 
@@ -97,7 +102,7 @@ function ProductPhoto({ i, visible }) {
   )
 }
 
-export function ProductRow({heading, sectionId, member, saved, onSaved, products, fresh, ranked = []}) {
+export function ProductRow({heading, sectionId, member, saved, onSaved, products, fresh, carousel = false, ranked = []}) {
   const grid = useRef(null)
   const [visible,setVisible] = useState(false)
   useEffect(() => {
@@ -115,7 +120,7 @@ export function ProductRow({heading, sectionId, member, saved, onSaved, products
     <section ref={grid} className="merchRow" id={sectionId || (fresh ? 'drop' : 'bestsellers')} aria-labelledby={title}>
       <div className="merchHead">
         <h2 id={title}>{heading || (fresh ? 'New in' : 'Bestsellers')}</h2>
-        <a href="?page=shop">Shop all</a>
+        {carousel ? <RailControls section={grid} /> : <a href="?page=shop">Shop all</a>}
       </div>
       <div className="merchGrid">
         {products.map(i => (
@@ -152,4 +157,38 @@ export function SaveProduct({member,saved,onSaved,i}) {
   return <button className="bestSave" aria-label={'Save '+names[i]} aria-pressed={saved.includes(i)} disabled={pending} onClick={() => save(i)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z"/></svg>
             </button>
+}
+
+function RailControls({ section }) {
+  const [edges, setEdges] = useState({ start: true, end: true })
+  useEffect(() => {
+    const row = section.current.querySelector('.merchGrid')
+    const update = () => setEdges({
+      start: row.scrollLeft <= 1,
+      end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 1,
+    })
+    const observer = new ResizeObserver(update)
+    observer.observe(row)
+    row.addEventListener('scroll', update)
+    return () => {
+      observer.disconnect()
+      row.removeEventListener('scroll', update)
+    }
+  }, [section])
+
+  function move(direction) {
+    const row = section.current.querySelector('.merchGrid')
+    row.scrollBy({
+      left: direction * row.clientWidth,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }
+
+  if (edges.start && edges.end) return null
+  return (
+    <div className="recentControls">
+      <button type="button" aria-label="Previous viewed products" disabled={edges.start} onClick={() => move(-1)}>&larr;</button>
+      <button type="button" aria-label="Next viewed products" disabled={edges.end} onClick={() => move(1)}>&rarr;</button>
+    </div>
+  )
 }

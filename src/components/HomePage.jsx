@@ -301,7 +301,7 @@ export default function HomePage({ member, saved, onSaved, onShowModal, getCart,
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const targets = deck.parentElement.querySelectorAll(
-        '.merchHead, .categoryRail h2, .categoryTrack > *, .occasionGrid > *'
+        '.merchHead, .categoryTrack > *, .occasionGrid > *'
       )
       const animations = new Set()
       const reveal = (elements, offset, stagger) => {

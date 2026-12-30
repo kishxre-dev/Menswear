@@ -18,6 +18,7 @@ import {
   cardModelHTML,
   productImages,
   removedProducts,
+  isColourVariant,
   getGuestToken,
 } from '../data/catalog'
 import { updateWishlist } from '../data/wishlist'
@@ -32,6 +33,7 @@ export default function ShopPage({ params, member, items, onSaved }) {
     .map((_, i) => i)
     .reverse()
     .filter((i) => names[i] && !removedProducts.has(i))
+    .filter((i) => scope === 'Wishlist' || !isColourVariant(i))
     .sort((a, b) => (a === 36 ? 1 : b === 36 ? -1 : 0))
   const sale = (i) => mrp[i] > prices[i]
 
@@ -45,7 +47,10 @@ export default function ShopPage({ params, member, items, onSaved }) {
   const [onlyReady, setOnlyReady] = useState(false)
   const [onlySale, setOnlySale] = useState(false)
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia('(max-width:760px)').matches)
-  const formRef = useRef(null)
+  const [mobile, setMobile] = useState(!panelOpen)
+  const sheet = useRef(null)
+  const filterCount = selectedSizes.length + selectedColors.length + selectedTypes.length +
+    Number(onlyReady) + Number(onlySale)
 
   useEffect(() => {
     if (!document.querySelector('link[rel="canonical"]')) document.title = title + ' — OFFHOUR'
@@ -53,7 +58,11 @@ export default function ShopPage({ params, member, items, onSaved }) {
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width:760px)')
-    const onChange = () => setPanelOpen(!mq.matches)
+    const onChange = () => {
+      sheet.current?.close()
+      setMobile(mq.matches)
+      setPanelOpen(!mq.matches)
+    }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
@@ -148,14 +157,23 @@ export default function ShopPage({ params, member, items, onSaved }) {
         {title}
       </div>
       <div className="browse">
-        <details
-          className="refine"
-          open={panelOpen}
-          onToggle={(e) => setPanelOpen(e.currentTarget.open)}
-        >
-          <summary>Filters</summary>
-          <form
-            ref={formRef}
+        <div className="filterPanel">
+          {!mobile && (
+            <button className="filterHeading" type="button" aria-expanded={panelOpen}
+              onClick={() => setPanelOpen(!panelOpen)}>
+              {panelOpen ? '−' : '+'} Filters
+            </button>
+          )}
+          <dialog ref={sheet} className="refine filterSheet" open={!mobile && panelOpen}
+            aria-label="Filters" onClick={event => {
+              if (mobile && event.target === event.currentTarget &&
+                  event.clientY < event.currentTarget.getBoundingClientRect().top) sheet.current.close()
+            }}>
+          {mobile && <header className="filterHeader">
+            <h2>Filters</h2>
+            <button type="button" aria-label="Close filters" onClick={() => sheet.current.close()}>×</button>
+          </header>}
+          <form id="shopFilters"
             onReset={() => {
               setSelectedSizes([])
               setSelectedColors([])
@@ -164,7 +182,7 @@ export default function ShopPage({ params, member, items, onSaved }) {
               setOnlySale(false)
             }}
           >
-            <button type="reset">Clear all</button>
+            {!mobile && <button type="reset">Clear all</button>}
             <fieldset>
               <legend>Availability</legend>
               <label>
@@ -240,23 +258,34 @@ export default function ShopPage({ params, member, items, onSaved }) {
               ))}
             </fieldset>
           </form>
-        </details>
+          {mobile && <div className="filterActions">
+            <button type="reset" form="shopFilters" disabled={!filterCount}>Clear all</button>
+            <button type="button" onClick={() => sheet.current.close()}>
+              Show {list.length} product{list.length === 1 ? '' : 's'}
+            </button>
+          </div>}
+          </dialog>
+        </div>
         <section>
           <div className="catalogTop">
             <h1>{title}</h1>
             <span aria-live="polite">
               ({list.length} product{list.length === 1 ? '' : 's'})
             </span>
-            <select
-              aria-label="Sort products"
-              id="sort"
-              value={sortIdx}
-              onChange={(e) => setSortIdx(e.target.selectedIndex)}
-            >
-              <option>Featured</option>
-              <option>Price low to high</option>
-              <option>Price high to low</option>
-            </select>
+            <div className="catalogActions">
+              {mobile && (
+                <button className="filterTrigger" type="button" aria-haspopup="dialog"
+                  onClick={() => sheet.current.showModal()}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M1 6h4m4 0h8M1 12h8m4 0h4" stroke="currentColor" strokeWidth="1.5"/>
+                    <circle cx="7" cy="6" r="2" fill="none" stroke="currentColor"/>
+                    <circle cx="11" cy="12" r="2" fill="none" stroke="currentColor"/>
+                  </svg>
+                  Filters{filterCount > 0 && ' (' + filterCount + ')'}
+                </button>
+              )}
+              <ProductSort key={String(mobile)} mobile={mobile} value={sortIdx} onChange={setSortIdx} />
+            </div>
           </div>
           <div className="items">
             {list.length > 0 ? (
@@ -292,7 +321,10 @@ export default function ShopPage({ params, member, items, onSaved }) {
                     <div className="cardMeta">
                       <div className="cardInfo">
                         <a href={link(i)} className="cardTitle">
-                          {names[i]} // {tones[i]}
+                          {names[i]}
+                          {tones[i] && !names[i].toLowerCase().includes(tones[i].toLowerCase()) && (
+                            <span> // {tones[i]}</span>
+                          )}
                         </a>
                         <span className="cardPrice">
                           <strong className={sale(i) ? 'sale' : ''}>{money(prices[i])}</strong>{' '}
@@ -343,3 +375,98 @@ export default function ShopPage({ params, member, items, onSaved }) {
   )
 }
 
+
+const sortOptions = ['Featured', 'Price low to high', 'Price high to low']
+
+function ProductSort({ value, onChange, mobile }) {
+  const sortSheet = useRef(null)
+  const [open, setOpen] = useState(false)
+  const container = useRef(null)
+  const trigger = useRef(null)
+  const options = useRef(null)
+
+  useEffect(() => {
+    if (!open || mobile) return
+    options.current.children[value].focus()
+    function dismiss(event) {
+      if (!container.current.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open, value, mobile])
+
+  function close() {
+    if (mobile) return sortSheet.current.close()
+    setOpen(false)
+    trigger.current.focus()
+  }
+
+  function handleKey(event) {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      close()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    if (!open) {
+      setOpen(true)
+      return
+    }
+    const buttons = Array.from(options.current.children)
+    const index = buttons.indexOf(document.activeElement)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    let next = (index + step + buttons.length) % buttons.length
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = buttons.length - 1
+    buttons[next].focus()
+  }
+
+  const choices = (
+    <div id="sortOptions" ref={options} hidden={!mobile && !open} role="group" aria-label="Sort products">
+      {sortOptions.map((label, index) => (
+        <button type="button" key={label} aria-pressed={index === value}
+          onClick={() => {
+            onChange(index)
+            close()
+          }}>
+          {label}
+          {index === value && <span aria-hidden="true">&#10003;</span>}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="productSort" ref={container} onKeyDown={mobile ? undefined : handleKey}
+      onBlur={event => {
+        if (!mobile && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}>
+      <button type="button" ref={trigger} id="sort" aria-expanded={open}
+        aria-controls="sortOptions" aria-label={'Sort products, ' + sortOptions[value]}
+        aria-haspopup={mobile ? 'dialog' : undefined}
+        onClick={() => {
+          if (mobile) sortSheet.current.showModal()
+          setOpen(!open)
+        }}>
+        {sortOptions[value]}
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </button>
+      {mobile ? (
+        <dialog className="filterSheet sortSheet" ref={sortSheet} aria-labelledby="sortTitle"
+          onClose={() => setOpen(false)}
+          onClick={event => {
+            if (event.target === event.currentTarget && event.clientY < event.currentTarget.getBoundingClientRect().top) close()
+          }}>
+          <header className="filterHeader">
+            <h2 id="sortTitle">Sort by</h2>
+            <button type="button" aria-label="Close sorting" onClick={close}>×</button>
+          </header>
+          {choices}
+        </dialog>
+      ) : choices}
+    </div>
+  )
+}

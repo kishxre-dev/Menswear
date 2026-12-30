@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Edit3, Plus, RotateCcw, Search, Star, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, Edit3, Plus, RotateCcw, Search, Star, Trash2 } from 'lucide-react'
 import { flatHTML, money } from '../../data/catalog'
 import { CATEGORIES } from './ProductForm'
+import InstagramPostModal from './InstagramPostModal'
 
 const PAGE_SIZE = 10
 
@@ -26,6 +27,7 @@ export default function ProductManager({
   const [featuredOnly, setFeaturedOnly] = useState(false)
   const [sortBy, setSortBy] = useState('newest')
   const [page, setPage] = useState(1)
+  const [igProduct, setIgProduct] = useState(null)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -186,6 +188,9 @@ export default function ProductManager({
                         <Edit3 size={13} />
                         <span>Edit</span>
                       </button>
+                      <button type="button" className="ohBtn sm" onClick={() => setIgProduct(p)} title="Post to Instagram">
+                        <Camera size={13} />
+                      </button>
                       {p.removed ? (
                         <button type="button" className="ohBtn sm" onClick={() => onRestore(p)}>
                           <RotateCcw size={13} />
@@ -247,6 +252,7 @@ export default function ProductManager({
           </div>
         </div>
       )}
+      {igProduct && <InstagramPostModal product={igProduct} onClose={() => setIgProduct(null)} />}
     </section>
   )
 }

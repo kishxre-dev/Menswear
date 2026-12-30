@@ -37,10 +37,19 @@ body .store.pdp .info h1.title,body .store.pdp .spread h2{font:400 clamp(32px,2.
 .pdp .info .sku,.pdp .spread small{font-size:10px;text-transform:uppercase;letter-spacing:.18em}
 .pdp .info .amount{font-size:22px;margin:0}
 .pdp .info p,.pdp .info .line,.pdp .info details{font-size:14px;line-height:1.55;margin:12px 0;padding:0;border:none}
-.shade{margin:20px 0 8px}
-.pdp .styles{display:flex;gap:8px}
-.pdp .styles a{width:46px;overflow:hidden;height:48px}
-.pdp .styles a[aria-current]{outline:1px solid;outline-offset:2px}
+.pdp .shade {margin:16px 0 0;color:#555}
+.productColours {display:flex;flex-wrap:wrap;margin-left:-7px}
+.productColours a {display:grid;place-items:center;width:36px;height:44px}
+.productColours span {
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  box-shadow:inset 0 0 0 1px #0002;
+}
+.productColours a[aria-current] span,
+.productColours a:focus-visible span,
+.productColours a[href]:hover span {outline:1px solid #111;outline-offset:2px}
+
 .pdp .info .line{margin:10px 0 0}
 .pdp .line button{text-decoration:underline;text-underline-offset:3px}
 .pdp .info .sizes{display:flex;gap:6px;margin:0}
@@ -233,3 +242,25 @@ body .store.pdp .path{padding:14px 0}
   .pdp .info .pdpDetailTabs { grid-template-columns: repeat(2, 1fr) }
   .pdp .info .pdpDetailTabs button:last-child { grid-column: 1 / -1 }
 }
+
+@media(min-width:761px){
+  body #recent .merchGrid{
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:calc((100% - 80px) / 6);
+    overflow-x:auto;
+    scroll-snap-type:x mandatory;
+    scrollbar-width:none;
+  }
+}
+@media(max-width:760px){
+  #recent .recentControls{display:none}
+  body .pdp #recent.merchRow .merchGrid{grid-auto-columns:max(120px,36%)}
+}
+.recentControls{display:flex;gap:8px}
+.recentControls button{
+  display:grid;place-items:center;width:38px;height:38px;
+  border:1px solid #ddd;border-radius:50%;background:white;color:#111;
+  font-size:20px;cursor:pointer;
+}
+.recentControls button:disabled{opacity:.35;cursor:default}

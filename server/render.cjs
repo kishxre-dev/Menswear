@@ -10,7 +10,7 @@ const shop = '/?page=shop'
 const outfits = '/?page=outfits'
 const categoryUrl = type => shop + '&category=' + encodeURIComponent(type)
 const productUrl = name => '/?product=' + encodeURIComponent(name.toLowerCase().replaceAll(' ', '-'))
-const categoryTypes = ['Shirts','T-shirts','Hoodies','Sweatshirts','Jackets','Jeans','Cargos','Trousers','Chinos','Joggers','Accessories']
+const categoryTypes = ['Shirts','T-shirts','Hoodies','Sweatshirts','Jackets','Jeans','Cargos','Trousers','Chinos','Joggers']
 const productPhotos = ['terracotta-shirt','indigo-denim-overshirt','mustard-knit-polo','black-cargo-joggers','ivory-oxford-shirt','olive-utility-jacket','washed-grey-graphic-tee','navy-pleated-trousers','maroon-corduroy-shirt','sage-linen-hoodie','night-hoodie-burgundy']
 
 module.exports = (c, getRemovedSet, port, images, pool) => {
@@ -66,7 +66,7 @@ module.exports = (c, getRemovedSet, port, images, pool) => {
       const listed = type ? ids.filter(k => c.types[k] === type) : ids
       const heading = privatePage ? category || page : i >= 0 ? c.names[i] + ' · ' + c.tones[i] :
         isFaq ? 'FAQ' : policy ? policy.title : route === policies ? groupTitle : type ? 'Men’s '+type : route === outfits ? 'Shop complete men’s outfits' :
-        route === shop ? 'Shop men’s clothing and accessories' : 'Men’s streetwear, shirts and denim'
+        route === shop ? 'Shop men’s clothing' : 'Men’s streetwear, shirts and denim'
       const title = heading + ' | OFFHOUR'
       const desc = i >= 0 ? [c.descriptions[i], c.cuts[i], '₹'+c.prices[i]+' INR'].filter(Boolean).join(' · ') :
         isFaq ? 'Shopping, sizing, outfits and order tracking at OFFHOUR.' : policy ? policy.summary : route === policies && group === 'help' ? 'Payment, shipping, cancellation and shopping help at OFFHOUR.' :
