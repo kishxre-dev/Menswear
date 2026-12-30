@@ -162,6 +162,9 @@ export default function AdminPage() {
     if (!editing) return
     setSavingProduct(true)
     try {
+      const hasAnyColorGallery = Object.values(payload.colorGalleries || {}).some((slots) =>
+        Object.values(slots || {}).some(Boolean)
+      )
       const hasAnyImage = Object.values(payload.images || {}).some(Boolean) || (payload.extraImages?.length > 0)
       await callAdmin('product/update', {
         idx: editing.idx,
@@ -169,9 +172,7 @@ export default function AdminPage() {
         brand: payload.brand,
         type: payload.type,
         subcategory: payload.subcategory,
-        sleeve: payload.sleeve,
-        fabric: payload.fabric,
-        collar: payload.collar,
+        attributes: payload.attributes,
         price: Number(payload.price),
         mrp: Number(payload.mrp),
         tone: payload.tone,
@@ -183,6 +184,10 @@ export default function AdminPage() {
         status: payload.status,
         featured: payload.featured,
         description: payload.description,
+        detailDescription: payload.detailDescription,
+        manufacturerInfo: payload.manufacturerInfo,
+        fitCare: payload.fitCare,
+        colorGalleries: hasAnyColorGallery ? payload.colorGalleries : undefined,
         images: hasAnyImage ? payload.images : undefined,
         extraImages: payload.extraImages,
       })

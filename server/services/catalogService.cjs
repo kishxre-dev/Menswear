@@ -4,9 +4,8 @@ const sharp = require('sharp')
 
 const GALLERY_SLOTS = [
   ['model', 'On model'],
-  ['model2', 'On model — full length'],
-  ['model3', 'On model — back'],
-  ['model4', 'On model — seated'],
+  ['model2', 'Full length'],
+  ['model3', 'Model back'],
   ['front', 'Front'],
   ['back', 'Back'],
   ['detail', 'Detail'],
@@ -56,6 +55,38 @@ async function resolveGalleryInput(skuCode, imagesInput, fallbackUrl = '', extra
   }
   const primaryFront = gallery.find((g) => g.slot === 'front')?.url || gallery[0]?.url || ''
   return { gallery, imageUrl: primaryFront }
+}
+
+async function resolveColorGalleriesInput(skuCode, colorGalleriesInput) {
+  const colorGalleries = {}
+  if (!colorGalleriesInput || typeof colorGalleriesInput !== 'object') return colorGalleries
+  for (const [colorName, slotsObj] of Object.entries(colorGalleriesInput)) {
+    const cleanColor = String(colorName || '').trim()
+    if (!cleanColor || !slotsObj || typeof slotsObj !== 'object') continue
+    const colorSlug = cleanColor.toLowerCase().replace(/[^a-z0-9]/g, '') || 'default'
+    const items = []
+    for (const [slot, label] of GALLERY_SLOTS) {
+      const val = slotsObj[slot]
+      if (!val || typeof val !== 'string') continue
+      let url = ''
+      if (val.startsWith('data:image/')) url = await saveDataUrlImage(skuCode, val, `${colorSlug}-${slot}`)
+      else if (/^(\/|https:\/\/)/.test(val.trim())) url = val.trim()
+      if (url) items.push({ slot, label, url })
+    }
+    if (items.length) colorGalleries[cleanColor] = items
+  }
+  return colorGalleries
+}
+function sanitizeAttributes(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const clean = {}
+  for (const [key, val] of Object.entries(raw)) {
+    if (!/^[a-zA-Z0-9_]{1,40}$/.test(key)) continue
+    if (val === undefined || val === null) continue
+    const str = String(val).trim().slice(0, 120)
+    if (str) clean[key] = str
+  }
+  return clean
 }
 
 function createCatalogService({ pool, catalog }) {
@@ -178,6 +209,11 @@ function createCatalogService({ pool, catalog }) {
         status: p.status || 'published',
         featured: Boolean(p.featured),
         colors: Array.isArray(p.colors) ? p.colors : p.color ? [p.color] : [],
+        colorGalleries: p.colorGalleries && typeof p.colorGalleries === 'object' ? p.colorGalleries : {},
+        attributes: p.attributes && typeof p.attributes === 'object' ? p.attributes : {},
+        detailDescription: p.detailDescription || '',
+        manufacturerInfo: p.manufacturerInfo && typeof p.manufacturerInfo === 'object' ? p.manufacturerInfo : {},
+        fitCare: p.fitCare || '',
       })
     }
 
@@ -205,6 +241,11 @@ function createCatalogService({ pool, catalog }) {
         status: 'published',
         featured: false,
         colors: [],
+        colorGalleries: {},
+        attributes: {},
+        detailDescription: '',
+        manufacturerInfo: {},
+        fitCare: '',
       }
       customMetaMap.set(row.idx, {
         subcategory: ov.subcategory ?? prev.subcategory,
@@ -215,6 +256,11 @@ function createCatalogService({ pool, catalog }) {
         status: ov.status ?? prev.status,
         featured: ov.featured !== undefined ? Boolean(ov.featured) : prev.featured,
         colors: Array.isArray(ov.colors) ? ov.colors : prev.colors,
+        colorGalleries: ov.colorGalleries && typeof ov.colorGalleries === 'object' ? ov.colorGalleries : prev.colorGalleries,
+        attributes: ov.attributes && typeof ov.attributes === 'object' ? ov.attributes : prev.attributes,
+        detailDescription: ov.detailDescription !== undefined ? ov.detailDescription : prev.detailDescription,
+        manufacturerInfo: ov.manufacturerInfo && typeof ov.manufacturerInfo === 'object' ? ov.manufacturerInfo : prev.manufacturerInfo,
+        fitCare: ov.fitCare !== undefined ? ov.fitCare : prev.fitCare,
       })
     }
   }
@@ -258,7 +304,9 @@ function createCatalogService({ pool, catalog }) {
     publicCatalog,
     saveDataUrlImage,
     resolveGalleryInput,
+    resolveColorGalleriesInput,
+    sanitizeAttributes,
   }
 }
 
-module.exports = { createCatalogService, GALLERY_SLOTS }
+module.exports = { createCatalogService, GALLERY_SLOTS, sanitizeAttributes }

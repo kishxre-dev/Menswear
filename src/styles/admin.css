@@ -672,6 +672,25 @@
   grid-column: 1 / -1;
 }
 
+.ohFormSection {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.ohFormSection:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ohFormSection h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
 .ohFormField {
   display: flex;
   flex-direction: column;

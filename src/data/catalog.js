@@ -203,9 +203,9 @@ export const moodItems = {
   Activewear: [22, 23, 30, 39],
 }
 export const groups = {
-  Collections: ['Formal', 'Casual', 'Streetwear', 'Activewear'],
-  Topwear: ['Shirts', 'T-shirts', 'Hoodies', 'Sweatshirts', 'Jackets'],
-  Bottomwear: ['Jeans', 'Chinos', 'Cargos', 'Trousers', 'Joggers', 'Inners'],
+  Collections: ['Formal', 'Casual', 'Streetwear', 'Activewear', 'Accessories'],
+  Topwear: ['Shirts', 'T-shirts', 'Hoodies', 'Sweatshirts', 'Jackets', 'Vests', 'Underwear'],
+  Bottomwear: ['Jeans', 'Cotton Pants', 'Cargos', 'Trousers', 'Joggers', 'Chinos', 'Shorts', 'Inners'],
 }
 export const colors = [
   'Black', 'Grey', 'Black', 'Red', 'Black', 'White',
@@ -461,6 +461,11 @@ export function applyDynamicCatalog(payload) {
         collar: p.collar || '',
         featured: Boolean(p.featured),
         colors: Array.isArray(p.colors) ? p.colors : [],
+        colorGalleries: p.colorGalleries && typeof p.colorGalleries === 'object' ? p.colorGalleries : {},
+        attributes: p.attributes && typeof p.attributes === 'object' ? p.attributes : {},
+        detailDescription: p.detailDescription || '',
+        manufacturerInfo: p.manufacturerInfo && typeof p.manufacturerInfo === 'object' ? p.manufacturerInfo : {},
+        fitCare: p.fitCare || '',
         status: p.status || 'published',
       })
     }
@@ -488,6 +493,11 @@ export function applyDynamicCatalog(payload) {
         collar: ov.collar ?? prev.collar ?? '',
         featured: ov.featured !== undefined ? Boolean(ov.featured) : Boolean(prev.featured),
         colors: Array.isArray(ov.colors) ? ov.colors : prev.colors || [],
+        colorGalleries: ov.colorGalleries && typeof ov.colorGalleries === 'object' ? ov.colorGalleries : prev.colorGalleries || {},
+        attributes: ov.attributes && typeof ov.attributes === 'object' ? ov.attributes : prev.attributes || {},
+        detailDescription: ov.detailDescription !== undefined ? ov.detailDescription : prev.detailDescription || '',
+        manufacturerInfo: ov.manufacturerInfo && typeof ov.manufacturerInfo === 'object' ? ov.manufacturerInfo : prev.manufacturerInfo || {},
+        fitCare: ov.fitCare !== undefined ? ov.fitCare : prev.fitCare || '',
         status: ov.status ?? prev.status ?? 'published',
       })
     }

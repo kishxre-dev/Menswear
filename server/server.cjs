@@ -42,6 +42,8 @@ const {
   publicCatalog,
   saveDataUrlImage,
   resolveGalleryInput,
+  resolveColorGalleriesInput,
+  sanitizeAttributes,
 } = catalogSvc
 
 const DEFAULT_OUTFITS = [
@@ -91,10 +93,15 @@ function buildAdminSnapshot(orders, stock, { customers = [], bestSellers = [], s
       description: catalog.descriptions[i],
       color: customColorMap.get(i) || '',
       colors: Array.isArray(meta.colors) && meta.colors.length ? meta.colors : customColorMap.get(i) ? [customColorMap.get(i)] : [],
+      colorGalleries: meta.colorGalleries || {},
       sizes: catalog.sizes(i),
       sizeStock,
       status,
       featured: Boolean(meta.featured),
+      attributes: meta.attributes || {},
+      detailDescription: meta.detailDescription || '',
+      manufacturerInfo: meta.manufacturerInfo || {},
+      fitCare: meta.fitCare || '',
       imageUrl: customImageMap.get(i) || '',
       gallery: customGalleryMap.get(i) || [],
       isCustom: isCustom(i),
@@ -333,12 +340,13 @@ async function api(apiPath, data, req, res) {
       const mrpVal = Math.round(Number(data.mrp || data.price))
       const type = String(data.type || 'Shirts').trim()
       const subcategory = String(data.subcategory || '').trim().slice(0, 60)
-      const sleeve = String(data.sleeve || '').trim().slice(0, 60)
-      const fabric = String(data.fabric || '').trim().slice(0, 80)
-      const collar = String(data.collar || '').trim().slice(0, 80)
+      const attributes = sanitizeAttributes(data.attributes)
+      const sleeve = String(attributes.sleeve || attributes.sleeveType || data.sleeve || '').trim().slice(0, 60)
+      const fabric = String(attributes.fabric || data.fabric || '').trim().slice(0, 80)
+      const collar = String(attributes.collar || attributes.collarType || attributes.neckType || data.collar || '').trim().slice(0, 80)
       const brand = String(data.brand || 'OFFHOUR').trim().slice(0, 60) || 'OFFHOUR'
-      const tone = String(data.tone || '').trim()
-      const cut = String(data.cut || 'Relaxed fit').trim()
+      const tone = String(data.tone || attributes.colour || '').trim()
+      const cut = String(attributes.fit || data.cut || 'Relaxed fit').trim()
       const colors = Array.isArray(data.colors)
         ? [...new Set(data.colors.map((c) => String(c).trim()).filter(Boolean))]
         : []
@@ -381,12 +389,21 @@ async function api(apiPath, data, req, res) {
           throw Error('Include the colour in a unique product name')
         }
       }
-      const { gallery, imageUrl } = await resolveGalleryInput(
+      const colorGalleries = await resolveColorGalleriesInput(newSku, data.colorGalleries)
+      const primaryGallery = colorGalleries[color] || Object.values(colorGalleries)[0] || []
+      let { gallery, imageUrl } = await resolveGalleryInput(
         newSku,
         data.images,
         data.imageData ? await saveDataUrlImage(newSku, data.imageData, 'front') : data.imageUrl || '',
         data.extraImages
       )
+      if (primaryGallery.length) {
+        gallery = primaryGallery
+        imageUrl = primaryGallery.find((g) => g.slot === 'front')?.url || primaryGallery[0]?.url || imageUrl
+      }
+      const detailDescription = String(data.detailDescription || '').trim().slice(0, 1000)
+      const fitCare = String(data.fitCare || '').trim().slice(0, 1000)
+      const manufacturerInfo = sanitizeAttributes(data.manufacturerInfo)
       const record = {
         baseIndex,
         name,
@@ -402,6 +419,11 @@ async function api(apiPath, data, req, res) {
         cut,
         color,
         colors,
+        colorGalleries,
+        attributes,
+        detailDescription,
+        manufacturerInfo,
+        fitCare,
         description,
         sizes,
         status,
@@ -457,6 +479,15 @@ async function api(apiPath, data, req, res) {
       }
       if (typeof data.type === 'string' && data.type.trim()) ov.type = data.type.trim()
       if (typeof data.subcategory === 'string') ov.subcategory = data.subcategory.trim().slice(0, 60)
+      if (data.attributes && typeof data.attributes === 'object') {
+        ov.attributes = sanitizeAttributes(data.attributes)
+        if (ov.attributes.fit) ov.cut = ov.attributes.fit
+        if (ov.attributes.sleeve || ov.attributes.sleeveType) ov.sleeve = ov.attributes.sleeve || ov.attributes.sleeveType
+        if (ov.attributes.fabric) ov.fabric = ov.attributes.fabric
+        if (ov.attributes.collar || ov.attributes.collarType || ov.attributes.neckType) {
+          ov.collar = ov.attributes.collar || ov.attributes.collarType || ov.attributes.neckType
+        }
+      }
       if (typeof data.sleeve === 'string') ov.sleeve = data.sleeve.trim().slice(0, 60)
       if (typeof data.fabric === 'string') ov.fabric = data.fabric.trim().slice(0, 80)
       if (typeof data.collar === 'string') ov.collar = data.collar.trim().slice(0, 80)
@@ -468,13 +499,29 @@ async function api(apiPath, data, req, res) {
       }
       if (typeof data.color === 'string' && data.color.trim()) ov.color = data.color.trim()
       if (typeof data.description === 'string' && data.description.trim()) ov.description = data.description.trim()
+      if (typeof data.detailDescription === 'string') ov.detailDescription = data.detailDescription.trim().slice(0, 1000)
+      if (typeof data.fitCare === 'string') ov.fitCare = data.fitCare.trim().slice(0, 1000)
+      if (data.manufacturerInfo && typeof data.manufacturerInfo === 'object') {
+        ov.manufacturerInfo = sanitizeAttributes(data.manufacturerInfo)
+      }
       if (Array.isArray(data.sizes) && data.sizes.length) {
         ov.sizes = [...new Set(data.sizes.map((s) => String(s).trim()).filter(Boolean))]
       }
       if (['published', 'draft', 'archived'].includes(data.status)) ov.status = data.status
       if (data.featured !== undefined) ov.featured = Boolean(data.featured)
 
-      if ((data.images && typeof data.images === 'object') || (Array.isArray(data.extraImages) && data.extraImages.length)) {
+      if (data.colorGalleries && typeof data.colorGalleries === 'object') {
+        const resolvedColorGalleries = await resolveColorGalleriesInput(catalog.sku(idx), data.colorGalleries)
+        if (Object.keys(resolvedColorGalleries).length) {
+          ov.colorGalleries = resolvedColorGalleries
+          const primaryKey = ov.color || customColorMap.get(idx) || Object.keys(resolvedColorGalleries)[0]
+          const primaryGallery = resolvedColorGalleries[primaryKey] || Object.values(resolvedColorGalleries)[0] || []
+          if (primaryGallery.length) {
+            ov.gallery = primaryGallery
+            ov.imageUrl = primaryGallery.find((g) => g.slot === 'front')?.url || primaryGallery[0]?.url || ''
+          }
+        }
+      } else if ((data.images && typeof data.images === 'object') || (Array.isArray(data.extraImages) && data.extraImages.length)) {
         const { gallery, imageUrl } = await resolveGalleryInput(catalog.sku(idx), data.images, '', data.extraImages)
         if (gallery.length) {
           ov.gallery = gallery
@@ -872,7 +919,7 @@ app.post(/^\/api\/.+/, async (req, res) => {
     if (req.headers['content-type'] !== 'application/json' || req.headers.origin !== expectedOrigin) {
       throw Error('Invalid request')
     }
-    const maxBytes = req.path.includes('/product/') || req.path.includes('/outfit/') ? 24_000_000 : 40_000
+    const maxBytes = req.path.includes('/product/') || req.path.includes('/outfit/') ? 48_000_000 : 40_000
     let body = ''
     req.setEncoding('utf8')
     for await (const chunk of req) {

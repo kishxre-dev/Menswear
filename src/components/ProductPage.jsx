@@ -19,7 +19,9 @@ import {
   isBottom,
   getSizes,
   apiPost,
+  customMetaMap,
 } from '../data/catalog'
+import { ATTRIBUTE_DEFINITIONS, getCategoryAttributes } from '../data/categoryConfig'
 
 
 const historyKey = 'offhour.recentlyViewed.v1'
@@ -76,7 +78,17 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
   const bottom = isBottom(id)
   const vest = types[id] === 'Inners' && !bottom
   const lowerBody = bottom || (!vest && groups.Bottomwear.includes(types[id]))
-  const gallery = productGallery(id)
+  const meta = customMetaMap.get(id)
+  const colorGalleryKeys = meta?.colorGalleries ? Object.keys(meta.colorGalleries) : []
+  const [selectedColor, setSelectedColor] = useState('')
+  const activeColor = selectedColor && meta?.colorGalleries?.[selectedColor] ? selectedColor : colorGalleryKeys[0] || ''
+  const gallery =
+    activeColor && meta?.colorGalleries?.[activeColor]?.length
+      ? meta.colorGalleries[activeColor].map((g) => ({
+          label: g.label || 'Photo',
+          html: `<div class="photo galleryPhoto" role="img" aria-label="${names[id]} ${activeColor} ${g.label || ''}" style="background:url(${g.url}) center/contain no-repeat #e1dfdd"></div>`,
+        }))
+      : productGallery(id)
 
   const endSwipe = (event) => {
     if (!touchStart.current || zoomed) return
@@ -189,30 +201,61 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
               ? 'Crew Neck'
               : 'Spread'
   const genericName = vest ? 'Vest' : types[id] === 'Inners' ? 'Boxer briefs' : types[id] === 'Accessories' ? 'Cap' : types[id].replace(/s$/, '')
-  const highlights = [
-    ['Pack of', '1'],
-    ['Fabric', fabric],
-    [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
-    ['Pattern', pattern],
-    [lowerBody ? 'Rise' : 'Collar', collarOrRise],
-    ['Colour', tones[id]],
-  ]
-  const specRows = [
-    ['Brand', 'OFFHOUR'],
-    ['Size', selected || sizeList.join(' · ')],
-    ['Pack of', '1'],
-    ['Style Code', sku(id)],
-    ['Fit', cuts[id]],
-    ['Fabric', fabric],
-    [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
-    ['Pattern', pattern],
-    [lowerBody ? 'Rise' : 'Collar', collarOrRise],
-    ['Fabric Care', id === 18 ? 'Spot Clean Only' : 'Gentle Machine Wash'],
-    ['Colour', tones[id]],
-    ['Suitable For', occasion || 'Everyday Wear'],
-    ['Net Quantity', '1'],
-    ['Ideal For', 'Men'],
-  ]
+  const savedAttrs = meta?.attributes && Object.keys(meta.attributes).length > 0 ? meta.attributes : null
+
+  const highlights = []
+  const specRows = []
+
+  if (savedAttrs) {
+    if (meta.brand) specRows.push(['Brand', meta.brand])
+    const sizeText = selected || sizeList.join(' · ')
+    if (sizeText) specRows.push(['Size', sizeText])
+
+    const orderedKeys = getCategoryAttributes(types[id])
+    for (const key of orderedKeys) {
+      if (key === 'suitableFor') {
+        const colVal = savedAttrs.colour || tones[id]
+        if (colVal) specRows.push(['Colour', colVal])
+      }
+      const val = savedAttrs[key]
+      const label = ATTRIBUTE_DEFINITIONS[key]?.label
+      if (val && label) {
+        specRows.push([label, val])
+        if (key !== 'packOf' && key !== 'netQuantity' && highlights.length < 6) {
+          highlights.push([label, val])
+        }
+      }
+    }
+    if (!orderedKeys.includes('suitableFor')) {
+      const colVal = savedAttrs.colour || tones[id]
+      if (colVal) specRows.push(['Colour', colVal])
+    }
+    if (!highlights.some(([l]) => l === 'Colour') && (savedAttrs.colour || tones[id])) {
+      highlights.push(['Colour', savedAttrs.colour || tones[id]])
+    }
+  } else {
+    highlights.push(
+      ['Pack of', '1'],
+      ['Fabric', fabric],
+      [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
+      ['Pattern', pattern],
+      [lowerBody ? 'Rise' : 'Collar', collarOrRise],
+      ['Colour', tones[id]]
+    )
+    specRows.push(
+      ['Brand', meta?.brand || 'OFFHOUR'],
+      ['Size', selected || sizeList.join(' · ')],
+      ['Pack of', '1'],
+      ['Fit', cuts[id]],
+      ['Fabric', fabric],
+      [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
+      ['Pattern', pattern],
+      [lowerBody ? 'Rise' : 'Collar', collarOrRise],
+      ['Fabric Care', id === 18 ? 'Spot Clean Only' : 'Gentle Machine Wash'],
+      ['Colour', tones[id]],
+      ['Suitable For', occasion || 'Everyday Wear']
+    )
+  }
   const facts = [
     ['Category', types[id]], ['Colour', tones[id]], ['Fit / style', cuts[id]],
     ['Occasion', occasion], ['Product code', sku(id)],
@@ -266,20 +309,40 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           </div>
         </div>
         <div className="info">
-          <div className="sku">{types[id]} &nbsp; / &nbsp; {sku(id)}</div>
+          <div className="sku">{types[id]}{meta?.subcategory ? ` · ${meta.subcategory}` : ''} &nbsp; / &nbsp; {sku(id)}</div>
           <div className="nameLine"><h1 className="title">{productHeading(id)}</h1><SaveProduct {...account} i={id}/></div>
           <div className="amount" dangerouslySetInnerHTML={{ __html: dealHTML(id) + money(prices[id]) }} />
           <p>{descriptions[id]}</p>
-          <div className="shade" aria-live="polite">{tones[id]}</div>
-          <div className="productColours" role="group" aria-label="Product colour">
-            {variants.map(i => (
-              <a key={i} href={i === id ? undefined : link(i)}
-                title={tones[i]} aria-label={tones[i]}
-                aria-current={i === id ? 'page' : undefined}>
-                <span style={{ backgroundColor: swatches[tones[i]] || swatches[colors[i]] || colors[i] }} />
-              </a>
-            ))}
-          </div>
+          <div className="shade" aria-live="polite">{activeColor || tones[id]}</div>
+          {variants.length > 1 && (
+            <div className="productColours" role="group" aria-label="Product colour">
+              {variants.map(i => (
+                <a key={i} href={i === id ? undefined : link(i)}
+                  title={tones[i]} aria-label={tones[i]}
+                  aria-current={i === id ? 'page' : undefined}>
+                  <span style={{ backgroundColor: swatches[tones[i]] || swatches[colors[i]] || colors[i] }} />
+                </a>
+              ))}
+            </div>
+          )}
+          {colorGalleryKeys.length > 1 && (
+            <div className="sizes" style={{ marginTop: 8, marginBottom: 14 }}>
+              {colorGalleryKeys.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={activeColor === c}
+                  onClick={() => {
+                    setSelectedColor(c)
+                    setGalleryIdx(0)
+                    setZoomed(false)
+                  }}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="line">
             <b>{bottom ? 'Waist (inches)' : 'Select size'}</b>
             <button type="button" onClick={openGuide}>
@@ -365,7 +428,11 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
             {detailTab === 'desc' && (
               <div className="pdpTabBody pdpDescBody">
                 <p>{descriptions[id]}</p>
-                <p>Cut in a {cuts[id].toLowerCase()} silhouette in {tones[id].toLowerCase()}, crafted from {fabric.toLowerCase()} for everyday wear.</p>
+                {meta?.detailDescription ? (
+                  <p>{meta.detailDescription}</p>
+                ) : (
+                  <p>Cut in a {cuts[id].toLowerCase()} silhouette in {tones[id].toLowerCase()}, crafted from {fabric.toLowerCase()} for everyday wear.</p>
+                )}
               </div>
             )}
 
@@ -374,19 +441,19 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
                 <dl className="pdpKvGrid">
                   <div>
                     <dt>Generic Name</dt>
-                    <dd>{genericName}</dd>
+                    <dd>{meta?.manufacturerInfo?.genericName || genericName}</dd>
                   </div>
                   <div>
                     <dt>Country of Origin</dt>
-                    <dd>India</dd>
+                    <dd>{meta?.manufacturerInfo?.countryOfOrigin || 'India'}</dd>
                   </div>
                   <div className="full">
                     <dt>Name and address of the Manufacturer</dt>
-                    <dd>OFFHOUR APPAREL STUDIO, CHENNAI, INDIA</dd>
+                    <dd>{meta?.manufacturerInfo?.manufacturer || 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA'}</dd>
                   </div>
                   <div className="full">
                     <dt>Name and address of the Packer</dt>
-                    <dd>OFFHOUR APPAREL STUDIO, CHENNAI, INDIA</dd>
+                    <dd>{meta?.manufacturerInfo?.packer || 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA'}</dd>
                   </div>
                 </dl>
               </div>
@@ -394,11 +461,17 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           </details>
           <details>
             <summary>Fit &amp; care</summary>
-            <p>{id === 18 ? 'One size. Spot clean gently and let the cap dry in its natural shape.' :
-              bottom ? 'Measure around your usual waistband in inches. Compare with the waist of a pair that fits you well.' :
-              lowerBody ? 'Compare the waistband and leg length with a pair you wear regularly.' :
-              'Measure around the fullest part of your chest. For layering, allow room for a base layer.'}</p>
-            <p>Follow the care label for washing and drying. Keep dark colours separate and avoid direct heat on prints or embroidery.</p>
+            {meta?.fitCare ? (
+              meta.fitCare.split('\n').filter(Boolean).map((line, idx) => <p key={idx}>{line}</p>)
+            ) : (
+              <>
+                <p>{id === 18 ? 'One size. Spot clean gently and let the cap dry in its natural shape.' :
+                  bottom ? 'Measure around your usual waistband in inches. Compare with the waist of a pair that fits you well.' :
+                  lowerBody ? 'Compare the waistband and leg length with a pair you wear regularly.' :
+                  'Measure around the fullest part of your chest. For layering, allow room for a base layer.'}</p>
+                <p>Follow the care label for washing and drying. Keep dark colours separate and avoid direct heat on prints or embroidery.</p>
+              </>
+            )}
           </details>
         </div>
       </div>
