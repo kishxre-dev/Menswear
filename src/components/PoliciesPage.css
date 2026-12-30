@@ -1,0 +1,283 @@
+main.consumerPage {
+  width: min(1160px, 100% - 2 * var(--frame, 5vw));
+  margin: 0 auto;
+  padding: 28px 0 76px;
+  color: #151515;
+}
+
+.consumerPage > nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #626262;
+}
+
+.consumerPage > nav a {
+  color: #151515;
+}
+
+.consumerPage > nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.consumerPage > nav strong {
+  font-weight: 500;
+  color: #626262;
+}
+
+.policyHero {
+  margin: clamp(28px, 4vw, 52px) 0 36px;
+  max-width: 760px;
+}
+
+body main.consumerPage .policyHero h1 {
+  font-family:var(--display,sans-serif)!important;
+  font-weight:700!important;
+  letter-spacing:0!important;
+  text-wrap:balance;
+  font: 700 clamp(32px, 5vw, 58px)/1.08 var(--display, sans-serif);
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.policySummary {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: #484848;
+}
+
+.policyMeta {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #707070;
+}
+
+.policyLayout {display:block}
+
+body main.consumerPage .policyLayout h2 {
+  font-weight: 600!important;
+  text-wrap:pretty;
+  font-size: clamp(18px, 1.8vw, 22px);
+  line-height: 1.3;
+  margin: 0;
+  letter-spacing: -0.02em;
+  color: #111;
+}
+
+.policyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.policyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid #e2e2df;
+  background: #fff;
+  color: #111;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.policyCard:hover {
+  border-color: #111;
+  background: #fafaf9;
+}
+
+body main.consumerPage .policyLayout .policyCard h2 {
+  font-size: 18px;
+}
+
+.policyCard p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #555;
+  flex: 1;
+}
+
+.policyCard span {
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.policyPager {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 0;
+  border-top: 1px solid #e2e2df;
+}
+
+.policyPager a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #111;
+}
+
+.policyPager small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #707070;
+}
+
+.policyPager span {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pagerRight {
+  text-align: right;
+}
+
+.policyIndex .policyGrid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.policyPager > div:empty {display:none}
+.policyPager .pagerRight {margin-left:auto}
+.policyPager a {min-height:44px;line-height:1.6}
+.policyLayout article {min-width:0}
+@media (max-width: 940px) {
+  .policyIndex .policyGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 760px) {
+  main.consumerPage {width:calc(100% - 32px);padding:18px 0 40px}
+  .consumerPage > nav {font-size:12px;gap:6px}
+  .consumerPage > nav strong:last-child:not(:first-of-type),.consumerPage > nav span:nth-of-type(2),
+  .consumerPage > nav a:nth-of-type(2) + span + strong {display:none}
+  .policyHero {margin:24px 0}
+  .policySummary {font-size:15px;margin-top:10px}
+  .policyLayout {display:block}
+
+  .policyPager {gap:12px}
+  .policyPager a {text-wrap:balance}
+  .policyPager span {font-size:13px}
+}
+@media (max-width:560px) {
+  .policyIndex .policyGrid {grid-template-columns:1fr;gap:12px}
+}
+
+main.consumerPage.policyDocument {
+  width: min(100% - 48px, 1040px);
+  padding: 30px clamp(28px, 5vw, 72px) 48px;
+  background: white;
+  box-shadow: 0 0 0 100vmax #f4f4f3;
+  clip-path: inset(0 -100vmax);
+}
+
+.policyDocument .policyHero {
+  margin: 34px 0 22px;
+  max-width: none;
+}
+
+body main.policyDocument .policyHero h1 {
+  font-family: var(--store-type) !important;
+  font-size: clamp(25px, 2.3vw, 34px);
+  text-transform: none;
+  letter-spacing: -0.035em !important;
+  line-height: 1.25;
+}
+
+.policyDocument .policySummary,
+.policyDocument article p {
+  font-size: 15px;
+  line-height: 1.72;
+  color: #333;
+  margin: 12px 0 0;
+}
+
+.policyDocument article section {
+  margin-top: 26px;
+}
+
+body main.policyDocument .policyLayout h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650 !important;
+}
+
+.policyDocument .policyMeta {
+  margin: 30px 0 22px;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.policyTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 20px;
+  color: #292929;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.policyTable th,
+.policyTable td {
+  text-align: left;
+  vertical-align: top;
+  padding: 14px 16px;
+  border: 1px solid #cececc;
+  overflow-wrap: anywhere;
+}
+
+.policyTable th {font-weight: 600}
+.policyTable thead th {background: #f6f6f5}
+.policyTable th:first-child {width: 34%}
+
+@media (max-width: 640px) {
+  main.consumerPage.policyDocument {
+    width: 100%;
+    padding: 20px 16px 36px;
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  .policyDocument .policyHero {margin: 26px 0 18px}
+  .policyDocument article section {margin-top: 24px}
+  .policyDocument article p, .policyDocument .policySummary {margin-top: 10px; line-height: 1.65}
+  body main.policyDocument .policyLayout h2 {font-size: 17px; line-height: 1.4}
+  .policyTable {font-size: 14px; line-height: 1.5; margin-top: 16px}
+  .policyTable th, .policyTable td {padding: 10px 8px}
+  .policyTable th:first-child {width: 38%}
+  .policyPager > div {min-width: 0; flex: 1}
+  .policyPager a {padding: 4px 0}
+  .policyPager span {line-height: 1.5}
+}
+@media (max-width: 360px) {
+  .policyTable {font-size: 13px}
+  .policyTable th, .policyTable td {padding: 10px 7px}
+}
+
+.consumerPage .policyBack {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.policyBack + .policyHero {margin-top: 16px}
+.policyBack:hover {text-decoration: underline}
+.policyDocument #shoppingHelp.wrap {
+  background: white;
+  color: #151515;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.policyDocument #shoppingHelp p {color: #333}

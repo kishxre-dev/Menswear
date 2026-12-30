@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { groups, names, types, prices, mrp, removedProducts, titles, link } from '../data/catalog'
 import './DesktopNav.css'
 
@@ -34,7 +34,30 @@ function menus() {
 
 export default function DesktopNav() {
   const [active, setActive] = useState(null)
+  const [hash, setHash] = useState(() => window.location.hash)
   const closeTimer = useRef()
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const params = new URLSearchParams(window.location.search)
+  const page = params.get('page')
+  const cat = params.get('category')
+  const currentMenu =
+    page === 'outfits'
+      ? 'Outfits'
+      : page === 'shop'
+        ? cat === 'Offers'
+          ? 'Sale'
+          : cat === 'Accessories'
+            ? 'Accessories'
+            : cat === 'Weekly Edit'
+              ? 'New in'
+              : 'Clothing'
+        : !page && !params.has('product') && hash === '#drop'
+          ? 'New in'
+          : null
   function show(label) {
     clearTimeout(closeTimer.current)
     setActive(label)
@@ -61,6 +84,7 @@ export default function DesktopNav() {
           }}>
           <a className={label === 'Sale' ? 'saleLink' : undefined} href={href}
             aria-controls={id} aria-expanded={open}
+            aria-current={currentMenu === label ? 'page' : undefined}
             onFocus={() => { if (active && !open) show(null) }}
             onClick={() => show(null)}>{label}</a>
           {open && <div id={id} className="navPanel" onClick={() => show(null)}>

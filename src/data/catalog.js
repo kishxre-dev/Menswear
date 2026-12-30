@@ -192,7 +192,7 @@ export const moodItems = {
   'Weekly Edit': [20, 5, 13, 21, 11, 6],
   Formal: [20, 21, 9, 31, 34],
   Casual: [5, 11, 12, 14, 10, 24, 26, 27, 28, 29, 35, 36],
-  Streetwear: [0, 6, 15, 16, 17, 7, 8, 19, 25, 30, 32, 33],
+  Streetwear: [0, 37, 6, 15, 16, 17, 7, 8, 19, 25, 30, 32, 33],
   Activewear: [22, 23, 30],
 }
 export const groups = {
@@ -231,7 +231,20 @@ export const swatches = {
 
 
 // New products: 4 model-wear images + product front/back, square 1600x1600
+
+names.push('Night Hoodie - Burgundy')
+prices.push(prices[0])
+mrp.push(mrp[0])
+types.push(types[0])
+tones.push('Burgundy')
+cuts.push(cuts[0])
+descriptions.push('A relaxed burgundy pullover with a deep hood, ribbed cuffs and a front pocket.')
+colors.push('Burgundy')
 export const productImages = {
+  37: {
+    model: ['/products/night-hoodie-burgundy-model-1.webp'],
+    front: '/products/night-hoodie-burgundy-front.webp',
+  },
   27: {
     model: [
       '/products/terracotta-shirt-model-1.webp',
@@ -431,6 +444,30 @@ export function wornHTML(i) {
   return i < 3 ? photoHTML(i) : shotHTML(i)
 }
 
+// Card framing is specific to the source photo. Galleries keep the original frame.
+export function cardModelHTML(i) {
+  if (customImagesMap.has(i) || customGalleriesMap.has(i)) return wornHTML(i)
+
+  const bottom = isBottom(i) || types[i] === 'Joggers'
+  let image
+  let crop
+  if (i >= 20 && i <= 23) {
+    // Four full-length portraits arranged horizontally.
+    image = '/images/moods.webp'
+    crop = ((i - 20) * 100 / 3) + '% ' + (bottom ? 'bottom' : 'top') + '/402% auto'
+  } else if (i === 25) {
+    image = '/images/ash-hoodie-model.webp'
+    crop = 'center top/auto 136%'
+  } else if (i >= 27 && i <= 36) {
+    image = productImages[i].model[0]
+    crop = bottom ? 'center bottom/auto 166%' : 'center top/auto 168%'
+  } else {
+    return wornHTML(i)
+  }
+
+  return `<div class="photo cardPortrait" role="img" aria-label="${escHTML(names[i])} on model" style="background:url(${image}) ${crop} no-repeat #e1dfdd"></div>`
+}
+
 export function productGallery(i) {
   if (productImages[i] && !customImagesMap.has(i) && !customGalleriesMap.has(i)) {
     const g = productImages[i]
@@ -440,7 +477,7 @@ export function productGallery(i) {
         html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} on model ${n + 1}" style="background:url(${url}) center/cover no-repeat #e1dfdd"></div>`,
       })),
       { label: 'Front', html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} front" style="background:url(${g.front}) center/cover no-repeat #e1dfdd"></div>` },
-      { label: 'Back', html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} back" style="background:url(${g.back}) center/cover no-repeat #e1dfdd"></div>` },
+      ...(g.back ? [{ label: 'Back', html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} back" style="background:url(${g.back}) center/cover no-repeat #e1dfdd"></div>` }] : []),
     ]
   }
   const customGal = customGalleriesMap.get(i)

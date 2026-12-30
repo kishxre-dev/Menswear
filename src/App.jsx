@@ -6,6 +6,7 @@ import NoticeBar from './components/NoticeBar'
 import Header from './components/Header'
 import Footer, { ShoppingHelp } from './components/Footer'
 import HomePage from './components/HomePage'
+const PoliciesPage = lazy(() => import('./components/PoliciesPage'))
 const ShopPage = lazy(() => import('./components/ShopPage'))
 const ProductPage = lazy(() => import('./components/ProductPage'))
 const OutfitsPage = lazy(() => import('./components/OutfitsPage'))
@@ -19,11 +20,27 @@ import MenuSheet from './components/MenuSheet'
 import QuickDrawer from './components/QuickDrawer'
 
 export default function App({ member }) {
-  const params = new URLSearchParams(window.location.search)
+  const [search, setSearch] = useState(() => location.search)
+  const params = new URLSearchParams(search)
   const route = params.get('page')
   const productSlug = params.get('product')?.replaceAll(' ', '-')
   const id = productSlug ? names.findIndex((_, i) => slug(i) === productSlug) : -1
   const isShop = route === 'shop' || params.has('product')
+
+  const initialSearch = useRef(search)
+  const initialTitle = useRef(document.title)
+  const initialCanonical = useRef(document.querySelector('link[rel="canonical"]')?.href)
+  useEffect(() => {
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical) canonical.href = search === initialSearch.current ? initialCanonical.current : location.origin + location.pathname + search
+    if (search === initialSearch.current) {
+      document.title = initialTitle.current
+      return
+    }
+    const label = id >= 0 ? names[id] : isShop ? params.get('category') || 'Shop' :
+      ({checkout:'Checkout', orders:'Account', outfits:'Outfits', policies:'Policies'})[route]
+    document.title = label ? label + ' - OFFHOUR' : 'OFFHOUR'
+  }, [search])
 
   const [wishlist, setWishlist] = useState(() => member?.logged ? member.saved || [] : guestItems())
   const [cart, setCart] = useState(() => readCart())
@@ -92,17 +109,55 @@ export default function App({ member }) {
     )
   }, [showModal])
 
+  // Keep store links in the same document, including links in drawer HTML.
+  useEffect(() => {
+    if (route === 'admin') return
+    function syncPage() {
+      document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
+      setSearch(location.search)
+    }
+    function followLink(event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+          event.shiftKey || event.altKey) return
+      const a = event.target.closest('a[href]')
+      if (!a || a.target || a.hasAttribute('download')) return
+      if (!a.getAttribute('href')) return
+      const url = new URL(a.href)
+      if (url.origin !== location.origin || url.pathname !== location.pathname ||
+          a.getAttribute('href').startsWith('#') || url.searchParams.has('paymentReturn')) return
+      const page = url.searchParams.get('page')
+      if (![null, 'shop', 'checkout', 'orders', 'outfits', 'policies'].includes(page)) return
+      if (!page && url.search && !url.searchParams.has('product')) return
+      if (url.hash && !url.search && !search && a.getAttribute('href').startsWith('/#')) return
+      event.preventDefault()
+      if (url.search !== location.search || url.hash !== location.hash) {
+        history.pushState(null, '', url)
+      }
+      syncPage()
+      if (!url.hash) window.scrollTo({top:0, behavior:'instant'})
+      else if (url.search === search) window.dispatchEvent(new HashChangeEvent('hashchange'))
+    }
+    document.addEventListener('click', followLink)
+    window.addEventListener('popstate', syncPage)
+    return () => {
+      document.removeEventListener('click', followLink)
+      window.removeEventListener('popstate', syncPage)
+    }
+  }, [route, search])
+
   // Redirect ?page=cart -> ?page=shop&bag=open (matches original commerce.js)
   useEffect(() => {
     if (route === 'cart') {
-      location.replace('?page=shop&bag=open')
+      history.replaceState(null, '', '?page=shop&bag=open')
+      setSearch(location.search)
       return
     }
     if (params.get('bag') === 'open') {
       history.replaceState(null, '', '?page=shop')
+      setSearch(location.search)
       openBag()
     }
-  }, [route, openBag])
+  }, [search, route, openBag])
 
   // Global listeners & iframe bridge functions
   useEffect(() => {
@@ -123,7 +178,7 @@ export default function App({ member }) {
       }
     }
     const onPageShow = (e) => {
-      if (e.persisted) location.reload()
+      if (e.persisted && !member?.logged) setWishlist(guestItems())
       const latest = readCart()
       cartRef.current = latest
       setCart(latest)
@@ -131,26 +186,53 @@ export default function App({ member }) {
     const onStorage = (e) => {
       if (e.key === guestKey && !member?.logged) setWishlist(guestItems())
       if (e.key === 'memberChange') location.reload()
-      if (e.key === 'offhour' && route !== 'checkout') {
+      if (e.key === 'offhour') {
         const latest = readCart()
         cartRef.current = latest
         setCart(latest)
       }
     }
 
+    const onClickHashLink = (e) => {
+      const a = e.target.closest('a[href^="/#"], a[href^="#"]')
+      if (e.defaultPrevented || !a || e.ctrlKey || e.metaKey || route || isShop) return
+      const hash = a.getAttribute('href').replace(/^\//, '')
+      if (hash.length < 2) return
+      const target = document.getElementById(hash.slice(1))
+      if (!target) return
+      e.preventDefault()
+      if (location.hash !== hash) history.pushState(null, '', '/' + hash)
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    const scrollToHash = () => {
+      if (!location.hash || route || isShop) return
+      requestAnimationFrame(() => {
+        const target = document.getElementById(location.hash.slice(1))
+        if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' })
+      })
+    }
+    scrollToHash()
+
+    document.addEventListener('click', onClickHashLink)
+    window.addEventListener('hashchange', scrollToHash)
     document.addEventListener('click', onClickCartLink)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('storage', onStorage)
     return () => {
+      document.removeEventListener('click', onClickHashLink)
+      window.removeEventListener('hashchange', scrollToHash)
       document.removeEventListener('click', onClickCartLink)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('storage', onStorage)
     }
-  }, [openBag, openSearch, openAbout, showModal, getCart, pushToCart, route])
+  }, [openBag, openSearch, openAbout, showModal, getCart, pushToCart, route, search])
 
   let pageContent = null
   if (route === 'admin') {
     pageContent = <AdminPage />
+  } else if (route === 'policies') {
+    pageContent = <PoliciesPage />
   } else if (route === 'orders') {
     pageContent = <OrdersPage member={member} />
   } else if (route === 'checkout') {
@@ -198,9 +280,9 @@ export default function App({ member }) {
         onOpenBag={openBag}
         onOpenMenu={openMenu}
       />
-      <Suspense fallback={<main aria-busy="true" aria-label="Loading page" className="routePending" />}>
+      <Suspense key={search} fallback={<main aria-busy="true" aria-label="Loading page" className="routePending" />}>
         {pageContent}
-        {route !== 'admin' && route !== 'checkout' && route !== 'orders' && params.get('category') !== 'Wishlist' && <ShoppingHelp />}
+        {route !== 'policies' && route !== 'admin' && route !== 'checkout' && route !== 'orders' && params.get('category') !== 'Wishlist' && <ShoppingHelp />}
         <Footer onAbout={openAbout} onOpenBag={openBag} />
       </Suspense>
       <BagDrawer

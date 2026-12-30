@@ -1,6 +1,6 @@
 import { flyToBag } from '../lib/flyToBag'
 import {
-  names,
+  names, removedProducts,
   prices,
   mrp,
   types,
@@ -27,6 +27,8 @@ export function fitItemHTML(i, quick = false) {
       <span><small>${escHTML(types[i])} · ${escHTML(tones[i])}</small><strong>${escHTML(names[i])}</strong>${price}<em>Quick view ↗</em></span>
     </button>${sizeControls}<button class="fitAdd" data-buy="${i}">Add to bag</button></div>`
 
+  const variants = [0, 37].filter(id => names[id] && !removedProducts.has(id))
+  const hasColours = variants.length > 1 && variants.includes(Number(i))
   return `<div class="fitItem" data-item="${i}">
     <div class="qMedia">
       <div class="qShot">${wornHTML(i)}</div><div class="qShot" hidden>${flatHTML(i)}</div>
@@ -38,11 +40,14 @@ export function fitItemHTML(i, quick = false) {
       <small>OFFHOUR &nbsp; / &nbsp; ${escHTML(types[i])}</small>
       <h2>${escHTML(names[i])}</h2>
       <div class="qPrice">${price}${mrp[i]>prices[i] ? `<mark>Save ${money(mrp[i]-prices[i])}</mark>` : ''}</div>
-      <div class="qSpecs">${escHTML(tones[i])} &nbsp; · &nbsp; ${escHTML(cuts[i])}</div>
+      <div class="qSpecs"><span class="qTone" aria-live="polite">${escHTML(tones[i])}</span> · ${escHTML(cuts[i])}</div>
+      ${hasColours ? `<div class="qColours" role="group" aria-label="Choose colour">
+        ${variants.map(id => `<button type="button" aria-pressed="${id === Number(i)}" data-variant="${id}" data-colour="${escHTML(tones[id])}">${escHTML(tones[id])}</button>`).join('')}
+      </div>` : ''}
       ${sizeControls}
       <div class="fitStatus" role="status"></div>
       <button class="fitAdd" data-buy="${i}">Add to bag <span>${money(prices[i])}</span></button>
-      <a href="${link(i)}">View product details ↗</a>
+      <a href="${link(i)}">View product details</a>
     </div>
   </div>`
 }
@@ -67,7 +72,25 @@ export function bindFit(root, stockPromise, { getCart, pushToCart, openBag }) {
         x.size === v &&
         x.qty > getCart().filter(([j, s]) => j === i && s === v).length
     )
-  const busy = (on) => buys.forEach((b) => (b.disabled = on))
+  const colours = root.querySelectorAll('.qColours button')
+  let loading = false
+  const busy = (on) => {
+    loading = on
+    buys.forEach(b => { b.disabled = on })
+  }
+  colours.forEach(button => {
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed') === 'true') return
+      const id = Number(button.dataset.variant)
+      const current = Number(rows[0].dataset.item)
+      const flat = root.querySelector('.qSwitch button:last-child').getAttribute('aria-pressed') === 'true'
+      if (getSizes(id).includes(fitChoice[current])) fitChoice[id] = fitChoice[current]
+      rows[0].outerHTML = fitItemHTML(id, true)
+      bindFit(root, stockPromise, { getCart, pushToCart, openBag })
+      if (flat) root.querySelector('.qSwitch button:last-child').click()
+      root.querySelector('.qColours [aria-pressed=true]').focus({preventScroll:true})
+    }
+  })
   busy(true)
 
   const views = root.querySelectorAll('.qSwitch button')
@@ -108,6 +131,7 @@ export function bindFit(root, stockPromise, { getCart, pushToCart, openBag }) {
 
   for (const btn of buys) {
     btn.onclick = async () => {
+      if (loading) return
       const ids = btn.dataset.buy.split(',').map(Number)
       const lines = ids.map((i) => [i, fitChoice[i]])
       const missing = ids.find((i) => !fitChoice[i])
@@ -129,6 +153,7 @@ export function bindFit(root, stockPromise, { getCart, pushToCart, openBag }) {
           if (status) status.textContent = 'Choose another size for ' + names[unavailable[0]] + '.'
           return
         }
+        if (!btn.isConnected) return
         pushToCart(lines)
         await flyToBag(lines, btn).catch(() => {})
         openBag()

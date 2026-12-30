@@ -1,3 +1,6 @@
+// Local development secrets stay out of the browser bundle.
+const envPath = require('node:path').resolve(__dirname, '../.env')
+if (require('node:fs').existsSync(envPath)) process.loadEnvFile(envPath)
 const express = require('express')
 const fs = require('node:fs')
 const path = require('node:path')

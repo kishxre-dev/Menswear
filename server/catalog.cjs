@@ -144,3 +144,11 @@ descriptions.push('A sage linen short-sleeve hoodie with drawstrings and a kanga
 
 const priorSizes2=module.exports.sizes
 module.exports.sizes=i=>(i===30||i===34)?['28','30','32','34','36']:priorSizes2(i)
+
+names.push('Night Hoodie - Burgundy')
+prices.push(prices[0])
+mrp.push(mrp[0])
+types.push(types[0])
+tones.push('Burgundy')
+cuts.push(cuts[0])
+descriptions.push('A relaxed burgundy pullover with a deep hood, ribbed cuffs and a front pocket.')

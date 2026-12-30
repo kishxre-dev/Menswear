@@ -185,25 +185,35 @@ module.exports = (pool, catalog, audit = () => {}) => {
       return { ok: true }
     }
 
-    const { phone: userPhone, password } = d
-    if (
-      typeof userPhone !== 'string' ||
-      !/^([6-9]\d{9})$/.test(userPhone) ||
-      typeof password !== 'string' ||
-      password.length < 8 ||
-      password.length > 128
-    ) {
-      throw authError('Enter a valid mobile number and a password of 8–128 characters.', 400)
+    const registering = path === '/api/register'
+    const { password } = d
+    const name = typeof d.name === 'string' ? d.name.trim() : ''
+    const email = typeof d.email === 'string' ? d.email.trim().toLowerCase() : ''
+    const phone = typeof d.phone === 'string' ? d.phone.trim() : ''
+    if (registering && (!name || name.length > 80)) throw authError('Enter your full name.')
+    if ((registering || !phone) && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      throw authError('Enter a valid email address.')
     }
-
+    if ((registering || phone) && !/^[6-9]\d{9}$/.test(phone)) throw authError('Enter a valid mobile number.')
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      throw authError('Use a password of 8–128 characters.')
+    }
+    const identity = phone || email
     const now = Date.now()
     for (const [key, val] of attempts) if (val.until < now) attempts.delete(key)
-    const rate = attempts.get(userPhone) || { n: 0, until: now + 300000 }
-    attempts.set(userPhone, rate)
+    const rate = attempts.get(identity) || { n: 0, until: now + 300000 }
+    attempts.set(identity, rate)
     if (++rate.n > 8) throw authError('Try again in five minutes.', 429)
 
-    const { rows: userRows } = await pool.query('SELECT uid, salt, digest FROM members WHERE phone = $1', [userPhone])
-    const user = userRows[0]
+    const { rows: userRows } = await pool.query(
+      registering ? 'SELECT uid FROM members WHERE phone = $1 OR lower(email) = $2 LIMIT 1'
+        : phone ? 'SELECT uid, salt, digest FROM members WHERE phone = $1'
+        : 'SELECT uid, salt, digest FROM members WHERE lower(email) = $1 LIMIT 2',
+      registering ? [phone, email] : [identity]
+    )
+    if (registering && userRows.length) throw authError('Email or mobile already registered. Log in instead.', 409)
+    // Legacy profiles may share an email. Only their unique phone can identify them.
+    const user = userRows.length === 1 ? userRows[0] : null
     const salt = user?.salt || randomBytes(16).toString('hex')
     const digest = await derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
     let account = user?.uid
@@ -211,9 +221,11 @@ module.exports = (pool, catalog, audit = () => {}) => {
     if (path === '/api/register') {
       account = randomBytes(20).toString('hex')
       try {
-        await pool.query('INSERT INTO members (uid, phone, salt, digest) VALUES ($1, $2, $3, $4)', [
+        await pool.query('INSERT INTO members (uid, phone, name, email, salt, digest) VALUES ($1, $2, $3, $4, $5, $6)', [
           account,
-          userPhone,
+          phone,
+          name,
+          email,
           salt,
           digest,
         ])
@@ -221,10 +233,10 @@ module.exports = (pool, catalog, audit = () => {}) => {
         if (err?.code === '23505') throw authError('Number already registered. Log in instead.', 409)
         throw err
       }
-      audit(account, 'member.register', userPhone)
+      audit(account, 'member.register', identity)
     } else if (!user || !timingSafeEqual(toBuffer(user.digest), digest)) {
-      audit(userPhone, 'member.login', 'session', 'denied')
-      throw authError('Check your mobile number and password.', 401)
+      audit(identity, 'member.login', 'session', 'denied')
+      throw authError('Check your login details or try your mobile number.', 401)
     } else {
       audit(account, 'member.login', 'session')
     }
@@ -239,7 +251,7 @@ module.exports = (pool, catalog, audit = () => {}) => {
       }
     }
 
-    attempts.delete(userPhone)
+    attempts.delete(identity)
     const fresh = randomBytes(32).toString('hex')
     await pool.query('DELETE FROM logins WHERE sid = $1 OR expires <= $2', [sid || '', now])
     await pool.query('INSERT INTO logins (sid, uid, expires) VALUES ($1, $2, $3)', [fresh, account, now + 604800000])

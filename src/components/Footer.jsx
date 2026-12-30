@@ -62,15 +62,24 @@ export default function Footer({ onAbout, onOpenBag }) {
         </div>
         <div>
           <h3>Help</h3>
-          <a href="/#shoppingHelp">Shopping FAQ</a>
-          <a href="?page=orders">Track order</a>
-          <a href="#">Back to top ↑</a>
+          <a href="/?page=policies&policy=refunds&section=help">Payments</a>
+          <a href="/?page=policies&policy=shipping&section=help">Shipping</a>
+          <a href="/?page=policies&policy=cancellation-returns&section=help">Cancellation &amp; Returns</a>
+          <a href="/?page=policies&policy=faq&section=help">FAQ</a>
+        </div>
+        <div>
+          <h3>Consumer Policy</h3>
+          <a href="/?page=policies&policy=cancellation-returns&section=consumer">Cancellation &amp; Returns</a>
+          <a href="/?page=policies&policy=terms&section=consumer">Terms Of Use</a>
+          <a href="/?page=policies&policy=security&section=consumer">Security</a>
+          <a href="/?page=policies&policy=privacy&section=consumer">Privacy</a>
         </div>
       </div>
       <div className="ohCredits">
         <span>© {new Date().getFullYear()} OFFHOUR</span>
-        
-        <a href="/#shoppingHelp">Shopping FAQ</a>
+        <a href="/?page=orders">Track order</a>
+        <a href="/?page=policies">All policies</a>
+        <a href="#">Back to top ↑</a>
       </div>
     </footer>
   )

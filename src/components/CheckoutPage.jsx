@@ -40,13 +40,17 @@ export default function CheckoutPage({ member, onCartChange }) {
   const bodyRef = useRef(null)
   const drawerRef = useRef(null)
 
+  const revision = useRef(0)
+  const lastCart = useRef(null)
   async function renderCheckout() {
+    const ticket = ++revision.current
     const area = bodyRef.current
     const msg = msgRef.current
     if (!area || !msg) return
     setCheckout(null)
     msg.textContent = ''
     const currentCart = readCart()
+    lastCart.current = JSON.stringify(currentCart)
     if (!currentCart.length) {
       area.innerHTML = `<section class="emptyBag">${mascot('bagArt')}<h2>Your bag is empty</h2><p>Find your next look.</p><div class="bagCategories">${['Shirts', 'Jeans', 'Hoodies', 'T-shirts'].map((t) => `<a href="?page=shop&category=${t}">${t}</a>`).join('')}</div><a class="pill" href="?page=shop">Continue shopping →</a>${!member?.logged ? '<a class="loginLink" href="?page=orders">Log in</a>' : ''}</section>`
       return
@@ -55,6 +59,7 @@ export default function CheckoutPage({ member, onCartChange }) {
     const lines = currentCart.map(([i, size]) => ({ i, size }))
     const [{ stock }, q] = await Promise.all([apiPost('stock'), apiPost('quote', { lines })])
 
+    if (ticket !== revision.current) return
     const required = new Map()
     const unavailable = []
     for (const [i, size] of currentCart) {
@@ -168,16 +173,17 @@ export default function CheckoutPage({ member, onCartChange }) {
     })
 
     const onStorage = (e) => {
-      if (e.key === 'offhour') location.reload()
+      if (e.key === 'offhour') onRefresh()
     }
     const onPageShow = (e) => {
-      if (e.persisted) location.reload()
+      if (e.persisted && lastCart.current !== JSON.stringify(readCart())) onRefresh()
     }
 
     window.addEventListener('oh:checkout-refresh', onRefresh)
     window.addEventListener('storage', onStorage)
     window.addEventListener('pageshow', onPageShow)
     return () => {
+      revision.current++
       window.removeEventListener('oh:checkout-refresh', onRefresh)
       window.removeEventListener('storage', onStorage)
       window.removeEventListener('pageshow', onPageShow)

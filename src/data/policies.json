@@ -1,0 +1,418 @@
+[
+  {
+    "id": "shipping",
+    "title": "Shipping & delivery",
+    "updated": "December 2026",
+    "summary": "Standard delivery is free across India. Delivery estimates depend on the destination and courier coverage.",
+    "sections": [
+      [
+        "Scope and delivery charges",
+        "This policy covers orders placed through the OFFHOUR online store for delivery within India. Standard shipping is free, with no minimum purchase amount. The order summary records the delivery charge and the total payable for each purchase."
+      ],
+      [
+        "Delivery address",
+        "Delivery is subject to courier coverage at the destination PIN code. The customer is responsible for providing a complete address, a six-digit PIN code and a reachable mobile number. Changes to a saved address apply to future purchases. An address change after confirmation depends on the stage of fulfilment and the courier’s ability to accept the change."
+      ],
+      [
+        "Dispatch and estimated arrival",
+        "Confirmed orders are normally dispatched within one to two working days. The estimated delivery period runs from the order date and includes dispatch time. It is approximately five working days for metro and tier-one cities and five to seven working days for other serviceable destinations. Weekends and public holidays are excluded from these estimates.",
+        "Delivery dates are estimates. Transport delays, weather conditions and restricted access to the delivery location may affect arrival."
+      ],
+      [
+        "Order tracking",
+        "Order history records the latest fulfilment status. A confirmed order has been accepted for fulfilment. A packed order is ready for dispatch. A shipped order has left for delivery. A delivered order has been recorded as handed over."
+      ],
+      [
+        "Unsuccessful delivery",
+        "The courier may contact the recipient and make further delivery attempts. The number and timing of attempts depend on the route and courier. An undeliverable parcel may be returned to the dispatch location. Any further delivery arrangement depends on the reason for the failed delivery and the availability of the goods."
+      ],
+      [
+        "Missing or damaged parcels",
+        "Reports of missing parcels, incomplete shipments or damaged packaging are assessed against the order record and available delivery information. Photographs of the parcel, shipping label and contents may assist the review. Claims concerning damaged or incorrect goods fall under the Returns & exchanges policy."
+      ],
+      [
+        "Delivery to another recipient",
+        "An order may be addressed to a recipient other than the account holder. The name, mobile number and address supplied for that order are used for delivery. The purchaser remains responsible for the accuracy of those details."
+      ],
+      [
+        "Orders containing several garments",
+        "The order confirmation identifies each garment and its quantity. A delivery discrepancy is assessed against the items listed in that confirmation, including each piece of an outfit. A missing item may be reported separately from a garment that was delivered in good condition."
+      ],
+      [
+        "Delivery status disputes",
+        "Where a parcel is marked as delivered but the recipient reports non-receipt, the delivery record and available handover information are reviewed together. The review concerns the original shipment and does not require a second purchase."
+      ]
+    ]
+  },
+  {
+    "id": "cancellations",
+    "title": "Order cancellations",
+    "updated": "December 2026",
+    "summary": "Cancellation eligibility depends on the fulfilment status of the order and whether payment has been collected.",
+    "sections": [
+      [
+        "Eligibility for cancellation",
+        "Cancellation requests are considered before dispatch, while an order is confirmed or packed. Eligibility depends on whether fulfilment can still be stopped when the request is reviewed. Orders that have already shipped or been delivered are subject to the Returns & exchanges policy."
+      ],
+      [
+        "Request and confirmation",
+        "A request must identify the order and the affected products, including size and quantity. OFFHOUR may verify the purchaser’s identity against the contact details supplied at checkout. Cancellation takes effect when the order status changes to Cancelled. A request alone does not suspend fulfilment."
+      ],
+      [
+        "Changes to an order",
+        "A change to a product, colour or size after confirmation is subject to availability and fulfilment status. Where an amendment cannot be made, a replacement purchase may require cancellation of the original order and a new checkout at the price available at that time."
+      ],
+      [
+        "Prepaid orders",
+        "For a paid order, the refund must be initiated through the payment provider before cancellation is recorded. The time taken for the credit to appear depends on the payment method and financial institution. The Payments & refunds policy governs settlement."
+      ],
+      [
+        "Cash on delivery",
+        "Where an order is cancelled before cash is collected, no payment is due and no refund is required."
+      ],
+      [
+        "Unpaid orders and stock",
+        "A Razorpay payment link expires 30 minutes after creation. Once the store verifies that an unpaid link has expired or been cancelled, the corresponding order is cancelled. Stock reserved for a cancelled order is released for sale."
+      ],
+      [
+        "Orders with multiple items",
+        "A cancellation request covering one item must distinguish it from the other items in the order. The ability to stop individual items depends on how the order has been packed and whether the parcel has been handed to the courier. A request for one item does not establish cancellation of the whole order."
+      ],
+      [
+        "Payment received during cancellation",
+        "An online transaction may still be awaiting verification when a cancellation request is made. The payment status is checked before the cancellation is recorded. If payment has been confirmed, the prepaid order provisions apply."
+      ],
+      [
+        "Effect on subsequent purchases",
+        "Cancellation releases the original stock reservation. A new order is subject to the sizes, prices and offers available at the time of the new purchase. The original order reference continues to identify the cancelled transaction."
+      ]
+    ]
+  },
+  {
+    "id": "returns",
+    "title": "Returns & exchanges",
+    "updated": "December 2026",
+    "summary": "Eligible garments may be returned or exchanged within seven days of delivery, subject to the conditions below.",
+    "sections": [
+      [
+        "Return and exchange period",
+        "Eligible garments may be returned or exchanged within seven days of the delivery date recorded in Order history. The request date determines whether the request falls within this period. The conditions below apply to voluntary returns and size exchanges."
+      ],
+      [
+        "Condition of garments",
+        "Garments must be unworn apart from fitting, unwashed and unaltered. Original tags, labels, packaging and any included accessories must accompany the item. Items with stains, fragrance, damage or signs of use may be declined following inspection."
+      ],
+      [
+        "Size exchanges",
+        "Replacement sizes are subject to stock availability. For an outfit, the affected top or bottom may be identified separately. If the requested size is unavailable, an eligible item may be returned for a refund following inspection."
+      ],
+      [
+        "Incorrect, damaged or defective products",
+        "Where a product differs from the confirmed order or arrives damaged, OFFHOUR reviews the item against the purchase record. The order reference, photographs of the garment and label, and details of the defect help establish the nature of the claim. Reporting within 48 hours of delivery assists verification.",
+        "Verified claims may result in a replacement or a refund. Restrictions on voluntary returns do not exclude claims for incorrect or defective goods."
+      ],
+      [
+        "Excluded products",
+        "Accessories and final-sale items may be excluded from voluntary returns where the restriction is disclosed before purchase. The applicable product listing determines whether such an exclusion applies."
+      ],
+      [
+        "Collection and inspection",
+        "Approved returns must be packed securely for handover. The collection receipt identifies the parcel. Final acceptance depends on verification of the product, quantity, condition and reason for return. A pickup acknowledgement confirms collection only."
+      ],
+      [
+        "Refunds after return",
+        "After acceptance, the refund is calculated for the returned item using the amount paid after applicable discounts. The Payments & refunds policy sets out the settlement process."
+      ],
+      [
+        "Scope of inspection",
+        "The inspection criteria apply to voluntary returns and exchanges. A defect reported on delivery is assessed separately from wear or damage occurring after delivery. The review considers the nature of the fault and the condition in which the garment was received."
+      ],
+      [
+        "Multiple quantities and coordinated sets",
+        "Where an order contains several units of the same garment, the request covers the quantity identified for return. For an outfit, the affected piece is assessed against its own size, colour and price. The remaining pieces retain their original order details."
+      ],
+      [
+        "Timing of collection",
+        "The seven-day period concerns submission of the request. Collection and inspection may take place later. The date of collection does not replace the original request date when assessing eligibility."
+      ],
+      [
+        "Exchange and refund outcomes",
+        "A size exchange depends on the availability of the requested variant at the time of processing. If the exchange cannot be fulfilled, the return is assessed under the refund provisions. The amount payable relates to the accepted items and reflects the discounts applied at checkout."
+      ]
+    ],
+    "tables": {
+      "Return and exchange period": [
+        [
+          "Product category",
+          "Eligibility and available options"
+        ],
+        [
+          "Shirts and T-shirts",
+          "Seven days from delivery for eligible returns or size exchanges."
+        ],
+        [
+          "Hoodies, jackets and sweatshirts",
+          "Seven days from delivery. Exchanges depend on the requested size being in stock."
+        ],
+        [
+          "Jeans and trousers",
+          "Seven days from delivery for eligible returns or exchanges for another waist size."
+        ],
+        [
+          "Cargos, chinos and joggers",
+          "Seven days from delivery for eligible returns or size exchanges."
+        ],
+        [
+          "Outfits",
+          "The same seven-day period applies to eligible garments. The top and bottom can be assessed separately."
+        ],
+        [
+          "Accessories and final-sale items",
+          "Any exclusion from voluntary returns must appear on the product listing before purchase. Incorrect or defective items remain eligible for review."
+        ]
+      ],
+      "Collection and inspection": [
+        [
+          "Inspection criteria",
+          "Conditions for voluntary returns"
+        ],
+        [
+          "Product identity",
+          "The garment, colour, size and quantity match the order record."
+        ],
+        [
+          "Condition",
+          "The garment has only been tried on for fit. It is unwashed, unaltered and free of stains, fragrance and signs of wear."
+        ],
+        [
+          "Labels and contents",
+          "Original tags and labels are intact. All supplied accessories accompany the garment."
+        ],
+        [
+          "Packaging",
+          "The original packaging is included and the item is secured for collection."
+        ]
+      ]
+    }
+  },
+  {
+    "id": "refunds",
+    "title": "Payments & refunds",
+    "updated": "December 2026",
+    "summary": "This policy governs payment confirmation, transaction discrepancies and refunds for approved cancellations and returns.",
+    "sections": [
+      [
+        "Payment methods and currency",
+        "All prices and payments are in Indian rupees. The methods available for a particular order are displayed at checkout. These may include cash on delivery and online payment through Razorpay. The payment provider determines the available card, UPI and banking options."
+      ],
+      [
+        "Order amount",
+        "The amount payable is calculated from the selected products, quantities, applicable discounts and delivery charges. The final order summary shows the amount due before payment."
+      ],
+      [
+        "Payment confirmation",
+        "An online payment is confirmed after the store verifies the transaction with the payment provider. A bank debit may appear while the order is still awaiting payment. Pending transactions are reconciled using the order reference, payment identifier, amount and transaction date."
+      ],
+      [
+        "Failed and duplicate transactions",
+        "A failed attempt may leave the payment link active until expiry. A debit associated with an unsuccessful transaction may be reversed by the bank or payment provider. Where two completed payments relate to one purchase, both transaction identifiers are required to verify the duplicate charge."
+      ],
+      [
+        "Refund eligibility",
+        "Refunds arise from approved cancellations, accepted returns or verified payment discrepancies. For a partial return, the refund relates to the affected merchandise. The amount is based on the price paid for that merchandise after discounts."
+      ],
+      [
+        "Online refund settlement",
+        "Approved online refunds are normally initiated within one to two business days of approval or acceptance of the returned goods. The credit usually appears in the original payment account within five to seven business days of initiation. Actual settlement depends on the bank or payment provider."
+      ],
+      [
+        "Cash payments and refund enquiries",
+        "For cash-on-delivery purchases, the refund method and expected settlement period are confirmed when the claim is approved. A refund enquiry can be traced using the order number, refund reference, amount and processing date."
+      ],
+      [
+        "Payment security",
+        "OFFHOUR does not require a card security code, banking password, one-time password or UPI PIN to issue a refund. Payment authorisation takes place through the payment provider."
+      ],
+      [
+        "Payment links and expiry",
+        "A payment link is associated with a specific order reference and amount. An unpaid Razorpay link expires after 30 minutes. The store checks the provider’s transaction record before treating the order as paid or releasing the reserved stock."
+      ],
+      [
+        "Reversals and merchant refunds",
+        "A reversal concerns a debit associated with an unsuccessful transaction. A merchant refund concerns a payment received for an order that was subsequently cancelled or returned. The bank or payment provider determines when a reversal appears on the statement. The online refund estimates apply to approved merchant refunds."
+      ],
+      [
+        "Refunds for discounted purchases",
+        "For an order containing several items, the refund calculation uses the amount actually paid for each accepted item. The original retail price shown beside a discounted price does not determine the refund value. Items retained by the customer are outside that calculation."
+      ],
+      [
+        "Transaction records",
+        "Order history records the purchase and payment status. A payment reference identifies the original transaction, while a refund reference identifies the subsequent credit. The two references may differ even when they relate to the same order."
+      ]
+    ]
+  },
+  {
+    "id": "security",
+    "title": "Security policy",
+    "updated": "December 2026",
+    "summary": "This policy covers account access, transaction verification and the protection of payment information at OFFHOUR.",
+    "sections": [
+      [
+        "Account credentials",
+        "OFFHOUR uses salted password hashes to verify sign-ins. Account holders are responsible for keeping their credentials confidential and restricting access to devices used to sign in."
+      ],
+      [
+        "Session protection",
+        "A session cookie identifies the signed-in account. The server checks its validity before granting access to account records. Signing out ends the active session."
+      ],
+      [
+        "Account activity",
+        "Security records include successful and unsuccessful sign-ins and sign-outs. These records support investigation of unexpected account activity."
+      ],
+      [
+        "Online payments",
+        "Razorpay handles online payment authorisation. OFFHOUR verifies the payment reference and transaction status against the order before confirming payment."
+      ],
+      [
+        "Refund security",
+        "OFFHOUR does not require a banking password, card security code, one-time password or UPI PIN to issue a refund. A refund reference identifies the credit associated with the original purchase."
+      ],
+      [
+        "Personal information",
+        "The Privacy policy describes the information retained for orders, the use of browser storage and the disclosure of delivery and transaction details to service providers."
+      ]
+    ]
+  },
+  {
+    "id": "privacy",
+    "title": "Privacy policy",
+    "updated": "December 2026",
+    "summary": "This policy covers personal information collected through the OFFHOUR online store and the choices available to account holders.",
+    "sections": [
+      [
+        "Scope of this policy",
+        "This Privacy Policy describes how OFFHOUR collects, uses, stores and shares personal information when visitors browse the store, create an account, save products or place an order. The policy covers information supplied directly by customers and records generated through use of the store."
+      ],
+      [
+        "Information collected",
+        "Visitors can browse the catalogue without registering. Registration collects a name, mobile number, email address and password. The store retains a salted password hash for authentication. Account records may include saved addresses, payment preferences and wishlist selections.",
+        "Checkout records include the recipient’s name, phone number, delivery address and PIN code, together with the items, sizes, quantities, prices and payment method selected. Order records also contain transaction references, payment status and fulfilment updates."
+      ],
+      [
+        "Purposes of processing",
+        "OFFHOUR uses account information to authenticate members and maintain their profiles. Delivery details are used to fulfil purchases. Order and payment records support stock management, payment verification, cancellations and transaction enquiries.",
+        "The store records security events such as successful and unsuccessful sign-ins and sign-outs. These records help identify unauthorised activity and investigate account issues."
+      ],
+      [
+        "Cookies and browser storage",
+        "A session cookie identifies the signed-in account. The session is issued for seven days and can be ended by signing out. The browser stores bag contents and guest wishlist selections locally. These selections may remain on the device after the browsing session ends.",
+        "When a visitor signs in, guest wishlist items can be associated with the account. Clearing local site data removes browser copies. Account records held by the store remain separate from those copies."
+      ],
+      [
+        "Disclosure to service providers",
+        "Delivery providers may receive the recipient’s name, contact number, shipping address and relevant parcel details to complete delivery. For online payments, Razorpay receives transaction information required to process the payment, including the amount and order reference.",
+        "OFFHOUR receives payment identifiers and transaction status for reconciliation. Card credentials, UPI PINs and banking passwords are handled through the payment provider. OFFHOUR does not sell or rent personal information to advertisers."
+      ],
+      [
+        "External services",
+        "Payment links may open a service operated by a third party. Information submitted directly to that service is governed by its own privacy terms. This policy covers the records that OFFHOUR receives and maintains in connection with the transaction."
+      ],
+      [
+        "Security measures",
+        "Account passwords are protected using salted scrypt hashing. Session cookies are restricted from access by browser scripts. The server checks session validity before granting access to account records. Signing out invalidates the active session."
+      ],
+      [
+        "Retention of information",
+        "Account information is retained to maintain the account and its saved preferences. Order records may be kept separately for fulfilment, reconciliation, accounting and dispute resolution. Removing a saved address does not remove the address recorded on an earlier order."
+      ],
+      [
+        "Access and correction",
+        "Members can review their order history, update available profile fields and manage saved addresses through their account. Changes to the account apply to future transactions. Requests concerning historical records may require verification of the account holder’s identity."
+      ],
+      [
+        "Information about other recipients",
+        "A purchaser may provide another person’s name, phone number and address for delivery. These details are used to identify the recipient, arrange handover and resolve delivery issues. The purchaser is responsible for having permission to provide the recipient’s information."
+      ],
+      [
+        "Saved preferences and shared devices",
+        "A guest wishlist belongs to the browser in which it was created. On a shared device, another person using that browser may see the saved selections. Signing in can link those selections to the account in use. Removing a product from the account wishlist affects the saved selection independently of any order for that product."
+      ],
+      [
+        "Payment information and order history",
+        "The order record links a purchase to its payment method, amount and transaction status. A payment reference allows the store to distinguish a pending transaction from a confirmed payment. A refund or cancellation may require the original transaction record to remain available for reconciliation."
+      ],
+      [
+        "Account changes and historical records",
+        "A change to a profile or saved address affects the information available for future purchases. The delivery details recorded at checkout remain attached to the original order so that the store can identify the destination used for that shipment."
+      ],
+      [
+        "Browser controls",
+        "Browser settings control local storage and cookies. Blocking the sign-in cookie may prevent access to account features. Clearing site data may remove the current bag and guest wishlist from that device. A signed-in wishlist is also maintained in the account."
+      ],
+      [
+        "Changes to this policy",
+        "The current version of this policy is published on this page. The revision date identifies the version available to customers."
+      ]
+    ]
+  },
+  {
+    "id": "terms",
+    "title": "Shopping terms",
+    "updated": "December 2026",
+    "summary": "These terms apply to orders placed through the OFFHOUR online store.",
+    "sections": [
+      [
+        "Application of these terms",
+        "These terms govern purchases through the OFFHOUR online store. The shipping, cancellation, returns, payments and privacy policies apply to the corresponding stages of each purchase."
+      ],
+      [
+        "Account and order information",
+        "Customers are responsible for the accuracy of the information supplied at registration and checkout and for keeping their login credentials confidential. The delivery details recorded at checkout apply to the order."
+      ],
+      [
+        "Product descriptions and sizing",
+        "Product descriptions identify the garment, colour, fit and available sizes. Colours may vary with lighting and screen settings. The chosen size and colour are recorded for each item in the order."
+      ],
+      [
+        "Outfits and individual items",
+        "Outfits group coordinated garments for purchase. Each piece has its own size, price and stock availability. Tops and bottoms may be selected independently. An issue affecting one garment is assessed against that item’s order details."
+      ],
+      [
+        "Pricing and offers",
+        "Prices are expressed in Indian rupees. The selling price and applicable discounts are reflected in the checkout total. Promotional prices may change before confirmation. The confirmed order records the price paid for each item."
+      ],
+      [
+        "Availability and order confirmation",
+        "Adding an item to a bag or wishlist does not reserve stock. Availability is checked at checkout and stock is reserved when the order is placed. Online orders awaiting payment remain subject to verification and payment expiry."
+      ],
+      [
+        "Order changes and remedies",
+        "Requests to change or cancel confirmed purchases are subject to fulfilment status. The Returns & exchanges policy governs eligible returns and product discrepancies. The Payments & refunds policy governs any repayment due."
+      ],
+      [
+        "Use of the store",
+        "Orders must be placed for genuine purchases. Automated interference, unauthorised access, fraudulent transactions and abuse of the ordering process are prohibited. OFFHOUR may restrict access or decline transactions involving such activity."
+      ],
+      [
+        "Checkout and payment status",
+        "An online order may appear in Order history while payment is awaiting confirmation. The payment provider’s verified status determines whether payment has been received. For cash on delivery, the amount shown in the order summary is collected on delivery."
+      ],
+      [
+        "Order records and delivery details",
+        "The confirmation identifies the products, selected sizes, quantities and delivery details for the purchase. Subsequent changes to a saved address or bag do not amend that record. Changes to an existing purchase are governed by the cancellation and delivery policies."
+      ],
+      [
+        "Product availability by size",
+        "Each size and colour has its own stock availability. A product may remain listed while a particular size is unavailable. The availability of one piece of an outfit does not guarantee the availability of the other piece."
+      ],
+      [
+        "Applicable product conditions",
+        "Where a product listing specifies an exclusion from voluntary returns, that condition applies to the listed item. Claims for incorrect or defective goods are assessed under the separate provisions for those claims in the Returns & exchanges policy."
+      ],
+      [
+        "Intellectual property",
+        "Brand names, photographs, designs and written material belong to OFFHOUR or their respective rights holders. Commercial reproduction or redistribution requires permission from the relevant rights holder."
+      ]
+    ]
+  }
+]

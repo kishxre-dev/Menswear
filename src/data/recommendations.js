@@ -13,10 +13,10 @@ export function recommendations(id, stock) {
     Math.abs(prices[id] - prices[a]) - Math.abs(prices[id] - prices[b])
   const pairs = candidates.filter(i => section(i) !== section(id))
     .sort(rank(i => 10 * look.includes(i) + 4 * mood.includes(i) + Number(section(i) !== 'accessory')))
-    .slice(0, 4)
+    .slice(0, 6)
   const alternatives = candidates.filter(i => !pairs.includes(i))
     .sort(rank(i => 12 * (types[i] === types[id]) + 6 * (section(i) === section(id)) +
       3 * mood.includes(i) + Number(cuts[i] === cuts[id])))
-    .slice(0, 8)
+    .slice(0, 12)
   return { pairs, alternatives }
 }

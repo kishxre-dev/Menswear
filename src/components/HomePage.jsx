@@ -1,3 +1,4 @@
+import CustomerReviews from './CustomerReviews'
 import firstView from './fit-check.html?raw'
 import './MixLayout.css'
 import HomeEdits, { NewIn } from './HomeEdits'
@@ -408,6 +409,7 @@ export default function HomePage({ member, saved, onSaved, onShowModal, getCart,
       <CategoryRail />
       <NewIn member={member} saved={saved} onSaved={onSaved} />
       <HomeEdits member={member} saved={saved} onSaved={onSaved} />
+      <CustomerReviews />
     </main>
   )
 }

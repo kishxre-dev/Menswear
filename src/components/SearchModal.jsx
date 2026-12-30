@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { names, prices, types, tones, cuts, sku, money, link, wornHTML, removedProducts } from '../data/catalog'
+import { names, prices, types, tones, cuts, sku, money, link, cardModelHTML, removedProducts } from '../data/catalog'
 import './SearchModal.css'
 
 const suggestions = ['Linen Hoodie', 'Shirts', 'Jeans', 'Cargos', 'Bomber', 'Joggers']
@@ -71,7 +71,7 @@ export default function SearchModal({ dialogRef }) {
               {found.map(i => (
                 <article key={i}>
                   <a href={link(i)}>
-                    <div className="searchImage" aria-hidden="true" dangerouslySetInnerHTML={{ __html: wornHTML(i) }} />
+                    <div className="searchImage" aria-hidden="true" dangerouslySetInnerHTML={{ __html: cardModelHTML(i) }} />
                     <strong>{names[i]}</strong>
                     <span>{money(prices[i])}</span>
                   </a>

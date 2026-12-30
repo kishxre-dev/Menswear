@@ -1,45 +1,125 @@
 .ohAccount {
-  display:grid;
-  grid-template-columns:100%;
-  justify-items:center;
-  align-items:center;
-  min-height:clamp(500px,76svh,820px);
-  padding:38px 22px;
-  background:white;
-  color:#141414;
-  font:500 14px/1.5 var(--store-type);
+  display:grid;justify-items:center;align-items:start;
+  grid-template-columns:100%;min-height:78svh;
+  padding:clamp(32px,6vh,76px) 22px 64px;
+  background:white;color:#141414;font:500 14px/1.5 var(--store-type);
 }
-.accountPanel {width:min(100%,356px);min-width:0}
-.accountGuest,.accountOr,.accountReveal,.accountInput {
-  display:flex;align-items:center;justify-content:center;gap:10px;
+.accountPanel {width:min(100%,396px);min-width:0}
+.ohAccount .accountPanel h1.accountTitle {
+  font-family:"Barlow Condensed",sans-serif !important;font-weight:700 !important;
+  text-align:center;text-transform:uppercase;letter-spacing:-.012em;
+  font-size:clamp(38px,5vw,46px);line-height:1;margin:0 0 23px;
+  animation:modeEnter .36s cubic-bezier(.22,.75,.2,1);
 }
-.ohAccount a:hover,.ohAccount button:hover {color:#111}
-.accountModes {display:grid;grid-template-columns:1fr 1fr;position:relative;border-bottom:1px solid #ddd;margin-bottom:26px}
-.accountModes button {color:#777;font-size:15px;padding:10px}
-.accountModes button[aria-pressed=true] {color:#111}
-.accountModes:after {content:'';position:absolute;bottom:-1px;height:2px;background:#111;width:50%;transition:transform .32s ease}
+.accountModes {display:grid;grid-template-columns:1fr 1fr;position:relative;border-bottom:1px solid #ddd;margin-bottom:24px}
+.accountModes button {color:#707070;font-size:14px;padding:12px;transition:color .22s}
+.accountModes button[aria-pressed=true],.accountModes button:hover {color:#111;font-weight:600}
+.accountModes:after {content:'';position:absolute;bottom:-1px;height:2px;background:#111;width:50%;transition:transform .4s cubic-bezier(.22,.75,.2,1)}
 .accountModes[data-register=true]:after {transform:translateX(100%)}
-.ohAccount label {display:block;margin:17px 0 7px}
-.accountInput {border:1px solid #ccc;border-radius:4px;padding:0 12px;gap:10px}
-.accountInput:focus-within {border-color:#111;box-shadow:0 0 0 1px #111}
-.ohAccount .accountInput input {margin:0;min-width:0;flex:1;height:42px;background:transparent;border:0;outline:none;padding:0;color:#111;font-size:14px}
-.accountReveal {font-size:13px;min-height:40px;gap:6px}
+.accountPanel {--mode-offset:-18px}
+.accountPanel[data-mode=register] {--mode-offset:18px}
+.accountPanel form {display:flow-root;animation:modeEnter .38s cubic-bezier(.22,.75,.2,1) backwards}
+@keyframes modeEnter {
+  from {opacity:0;translate:var(--mode-offset) 0}
+  to {opacity:1;translate:0 0}
+}
+.joinActions,.accountInput,.accountReveal,.passChecks,.passChecks span {
+  display:flex;align-items:center;gap:10px;
+}
+.joinProgress {
+  --step-ease:cubic-bezier(.22,.75,.23,1);
+  display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:9px;
+  margin:0 0 21px;font-size:14px;font-weight:600;
+  animation:accountIntro .35s ease-out;
+}
+.joinRoll {height:21px;overflow:hidden;color:#111}
+.joinRoll span {
+  display:block;line-height:21px;
+  transition:transform .48s var(--step-ease),opacity .32s ease;
+}
+.joinRoll span:last-child,.joinProgress[data-final=true] .joinRoll span:first-child {opacity:0}
+.joinProgress[data-final=true] .joinRoll span {transform:translateY(-100%)}
+.joinProgress[data-final=true] .joinRoll span:last-child {opacity:1}
+.joinCount {
+  display:flex;align-items:center;gap:7px;color:#757575;
+  font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;
+}
+.joinCount .joinRoll {font-weight:700}
+.joinCount .joinRoll span {transition-delay:55ms}
+.joinTrack {grid-column:1/-1;background:#e8e8e8;height:3px;overflow:hidden;border-radius:2px}
+.joinTrack::before {
+  content:'';display:block;height:100%;background:#111;transform-origin:left;
+  transform:scaleX(.5);transition:transform .56s var(--step-ease);
+  animation:joinStart .55s var(--step-ease);
+}
+.joinProgress[data-final=true] .joinTrack::before {transform:scaleX(1)}
+@keyframes joinStart {from {transform:scaleX(0)}}
+.joinFields {--offset:-10px}
+.joinFields[data-final=true] {--offset:10px}
+.joinFields>* {animation:joinStep .32s cubic-bezier(.2,.72,.24,1) backwards}
+.joinFields>:nth-child(n+3) {animation-delay:45ms}
+.joinFields>:nth-child(n+5) {animation-delay:90ms}
+@keyframes joinStep {from {opacity:0;transform:translateX(var(--offset))}to {opacity:1;transform:none}}
+@keyframes accountIntro {from {opacity:0;translate:0 6px}to {opacity:1;translate:0 0}}
+.ohAccount label {display:block;margin:17px 0 7px;font-size:13px;font-weight:600}
+.ohAccount label:first-child {margin-top:0}
+.accountInput {border:1px solid #d6d6d6;border-radius:2px;padding:0 14px;transition:border-color .2s,box-shadow .2s}
+.accountInput:focus-within {border-color:#161616;box-shadow:0 0 0 .5px #161616}
+.accountInput>span {padding-right:12px;border-right:1px solid #ddd;font-size:14px}
+.ohAccount .accountInput input {margin:0;min-width:0;flex:1;height:47px;background:transparent;border:0;outline:none;padding:0;color:#111;font-size:14px}
+.accountInput input::placeholder {color:#818181;font-weight:400}
+.accountReveal {justify-content:center;min-height:44px;min-width:40px;margin-right:-9px}
+.accountReveal svg {transition:transform .2s}
+.accountReveal:active svg {transform:scale(.86)}
+.passChecks {gap:16px;font-size:12px;color:#666;margin-top:14px;animation:accountIntro .35s ease-out}
+.passChecks span {gap:6px}
+.passChecks span:before {content:'';height:12px;width:12px;border-radius:50%;border:1px solid #bbb;display:grid;place-content:center;font-size:10px;transition:background .25s}
+.passChecks [data-ok=true] {color:#16543b}
+.passChecks [data-ok=true]:before {content:'✓';color:white;background:#16543b;border-color:#16543b}
 .ohAccount summary {list-style:none;cursor:pointer;width:fit-content;margin:12px 0 0 auto;font-size:12px}
 .ohAccount summary::-webkit-details-marker {display:none}
-.ohAccount form p {font-size:14px;margin-top:12px;color:#555}
-.ohAccount form [role=alert] {color:#b20a26}
-.ohAccount .accountAction {width:100%;height:44px;padding:0;background:#111;color:white;border-radius:2px;margin-top:20px;font-size:14px}
-.ohAccount .accountAction:hover {background:#333;color:white}
-.ohAccount button:disabled {opacity:.7;text-decoration:none;cursor:wait}
-.accountOr {margin:20px 0 14px;color:#777;font-size:12px;gap:18px}
-.accountOr:before,.accountOr:after {content:'';flex:1;height:1px;background:#ddd}
-.accountGuest span {font-size:18px;transition:transform .2s}
-.accountGuest:hover span {transform:translateX(4px)}
+.ohAccount form p {font-size:14px;margin:0 0 12px;color:#555}
+.ohAccount form [role=alert] {color:#b20a26;margin:12px 0 0;animation:accountIntro .25s ease}
+.joinActions {gap:12px;margin-top:24px}
+.joinActions button {height:49px;border-radius:2px;font-size:14px;font-weight:600;transition:background .22s,transform .16s}
+.joinActions button[type=button] {padding:0 22px;border:1px solid #ccc;animation:accountIntro .28s ease-out}
+.ohAccount .accountAction {flex:1;background:#111;color:white;animation:accountIntro .3s ease-out 55ms backwards}
+.ohAccount .accountAction:hover {background:#303030;color:white}
+.joinActions button:active {transform:scale(.985)}
+.ohAccount button:disabled {opacity:.7;cursor:wait}
+.accountGuest {display:block;width:fit-content;margin:22px auto 0;font-size:13px;border-bottom:1px solid #aaa}
+.accountGuest:hover {border-color:#111;color:#111}
 .ohAccount summary:hover {text-decoration:underline}
-@media(max-width:420px){
-  .ohAccount {padding-inline:20px}
-  .accountInput {padding-inline:10px;gap:9px}
+.checkoutPrompt {text-align:center;margin:0 0 18px;font-size:14px;color:#444}
+@media(max-width:600px){
+  .ohAccount {padding:28px 20px 42px}
+  .ohAccount .accountInput input {font-size:16px}
   .accountInput input::placeholder {font-size:14px}
+  .passChecks {gap:10px}
+  .passChecks {flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  .ohAccount *, .ohAccount *::after,.ohAccount *::before {animation:none!important;transition:none!important}
 }
 
-.checkoutPrompt {text-align:center;margin:0 0 18px;font-size:14px;color:#444}
+/* Keep both registration steps within short laptop and phone viewports. */
+@media (max-height:740px) {
+  .ohAccount {
+    --join-gap:clamp(12px,calc(8svh - 38px),20px);
+    padding-block:clamp(16px,calc(18svh - 98px),34px) max(20px,env(safe-area-inset-bottom));
+    min-height:calc(100svh - 84px);
+  }
+  .ohAccount .accountPanel h1.accountTitle {font-size:36px;margin-bottom:10px}
+  .accountModes button {padding-block:9px}
+  .accountModes,.joinProgress,.checkoutPrompt {margin-bottom:var(--join-gap)}
+  .ohAccount label {margin:var(--join-gap) 0 5px}
+  .ohAccount .accountInput input {height:43px}
+  .joinActions,.accountGuest {margin-top:var(--join-gap)}
+  .joinActions button {height:46px}
+  .accountGuest {padding-block:3px}
+}
+@media (max-height:600px) {
+  .ohAccount .accountPanel h1.accountTitle {font-size:30px;margin-bottom:4px}
+  .ohAccount {--join-gap:10px;padding-top:12px}
+  .ohAccount label {margin-bottom:3px}
+}

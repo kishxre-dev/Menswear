@@ -15,7 +15,7 @@ import {
   money,
   dealHTML,
   productGallery,
-  wornHTML, flatHTML, link, types, groups, moodItems,
+  cardModelHTML, flatHTML, link, types, groups, moodItems,
   isBottom,
   getSizes,
   apiPost,
@@ -28,6 +28,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
   const [warning, setWarning] = useState('')
   const [zoomed, setZoomed] = useState(false)
   const [galleryIdx, setGalleryIdx] = useState(0)
+  const [detailTab, setDetailTab] = useState('specs')
   const [stock, setStock] = useState(null)
   const touchStart = useRef(null)
   const suppressClick = useRef(false)
@@ -103,6 +104,74 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
 
   const { pairs, alternatives } = recommendations(id, stock)
   const occasion = Object.entries(moodItems).find(([, ids]) => ids.includes(id))?.[0]
+  const fullText = `${names[id]} ${types[id]} ${tones[id]} ${cuts[id]} ${descriptions[id]}`.toLowerCase()
+  const fabric = fullText.includes('linen')
+    ? '100% Linen'
+    : fullText.includes('corduroy')
+      ? 'Cotton Corduroy'
+      : fullText.includes('denim')
+        ? 'Cotton Denim'
+        : fullText.includes('flannel')
+          ? 'Brushed Cotton'
+          : fullText.includes('knit')
+            ? 'Cotton Knit'
+            : ['Hoodies', 'Sweatshirts'].includes(types[id])
+              ? 'Cotton Fleece'
+              : 'Cotton Blend'
+  const pattern = fullText.includes('check')
+    ? 'Checkered'
+    : fullText.includes('stripe')
+      ? 'Striped'
+      : fullText.includes('graphic') || fullText.includes('print') || fullText.includes('embroid')
+        ? 'Graphic'
+        : fullText.includes('textured') || fullText.includes('corduroy')
+          ? 'Textured'
+          : 'Solid'
+  const sleeveOrFit = id === 18
+    ? 'Standard'
+    : bottom || groups.Bottomwear.includes(types[id])
+      ? 'Full Length'
+      : fullText.includes('short sleeve') || fullText.includes('short-sleeve') || types[id] === 'T-shirts'
+        ? 'Half Sleeve'
+        : 'Full Sleeve'
+  const collarOrRise = id === 18
+    ? 'Curved Peak'
+    : bottom || groups.Bottomwear.includes(types[id])
+      ? 'Mid Rise'
+      : types[id] === 'Hoodies'
+        ? 'Hooded'
+        : fullText.includes('camp')
+          ? 'Camp Collar'
+          : fullText.includes('button-down') || fullText.includes('oxford')
+            ? 'Button-Down'
+            : fullText.includes('crew') || types[id] === 'T-shirts' || types[id] === 'Sweatshirts'
+              ? 'Crew Neck'
+              : 'Spread'
+  const genericName = types[id] === 'Accessories' ? 'Cap' : types[id].replace(/s$/, '')
+  const highlights = [
+    ['Pack of', '1'],
+    ['Fabric', fabric],
+    [bottom || groups.Bottomwear.includes(types[id]) ? 'Length' : 'Sleeve', sleeveOrFit],
+    ['Pattern', pattern],
+    [bottom || groups.Bottomwear.includes(types[id]) ? 'Rise' : 'Collar', collarOrRise],
+    ['Colour', tones[id]],
+  ]
+  const specRows = [
+    ['Brand', 'OFFHOUR'],
+    ['Size', selected || sizeList.join(' · ')],
+    ['Pack of', '1'],
+    ['Style Code', sku(id)],
+    ['Fit', cuts[id]],
+    ['Fabric', fabric],
+    [bottom || groups.Bottomwear.includes(types[id]) ? 'Length' : 'Sleeve', sleeveOrFit],
+    ['Pattern', pattern],
+    [bottom || groups.Bottomwear.includes(types[id]) ? 'Rise' : 'Collar', collarOrRise],
+    ['Fabric Care', id === 18 ? 'Spot Clean Only' : 'Gentle Machine Wash'],
+    ['Colour', tones[id]],
+    ['Suitable For', occasion || 'Everyday Wear'],
+    ['Net Quantity', '1'],
+    ['Ideal For', 'Men'],
+  ]
   const facts = [
     ['Category', types[id]], ['Colour', tones[id]], ['Fit / style', cuts[id]],
     ['Occasion', occasion], ['Product code', sku(id)],
@@ -162,7 +231,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           <p>{descriptions[id]}</p>
           <div className="shade">Colour · {tones[id]}</div>
           {options.length>0 && <nav className="styles" aria-label="More styles in this category">
-            {[id,...options].map(i=><a key={i} href={link(i)} title={names[i]} aria-label={names[i]} aria-current={i===id?'page':undefined} dangerouslySetInnerHTML={{__html:wornHTML(i)}}/>)}
+            {[id,...options].map(i=><a key={i} href={link(i)} title={names[i]} aria-label={names[i]} aria-current={i===id?'page':undefined} dangerouslySetInnerHTML={{__html:cardModelHTML(i)}}/>)}
           </nav>}
           <div className="line">
             <b>{bottom ? 'Waist (inches)' : 'Select size'}</b>
@@ -212,9 +281,73 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           <div id="warning" role="alert">
             {warning}
           </div>
+          <details open>
+            <summary>All details</summary>
+            <div className="pdpDetailTabs" role="tablist" aria-label="Product detail sections">
+              {[
+                ['specs', 'Specifications'],
+                ['desc', 'Description'],
+                ['mfr', 'Manufacturer info'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={detailTab === key}
+                  onClick={() => setDetailTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {detailTab === 'specs' && (
+              <div className="pdpTabBody">
+                <small className="pdpSubHead">General</small>
+                <dl className="pdpKvGrid">
+                  {specRows.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {detailTab === 'desc' && (
+              <div className="pdpTabBody pdpDescBody">
+                <p>{descriptions[id]}</p>
+                <p>Cut in a {cuts[id].toLowerCase()} silhouette in {tones[id].toLowerCase()}, crafted from {fabric.toLowerCase()} for everyday wear.</p>
+              </div>
+            )}
+
+            {detailTab === 'mfr' && (
+              <div className="pdpTabBody">
+                <dl className="pdpKvGrid">
+                  <div>
+                    <dt>Generic Name</dt>
+                    <dd>{genericName}</dd>
+                  </div>
+                  <div>
+                    <dt>Country of Origin</dt>
+                    <dd>India</dd>
+                  </div>
+                  <div className="full">
+                    <dt>Name and address of the Manufacturer</dt>
+                    <dd>OFFHOUR APPAREL STUDIO, CHENNAI, INDIA</dd>
+                  </div>
+                  <div className="full">
+                    <dt>Name and address of the Packer</dt>
+                    <dd>OFFHOUR APPAREL STUDIO, CHENNAI, INDIA</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </details>
           <details className="dispatch">
             <summary>Delivery &amp; orders</summary>
-            <p>Free delivery across India. Enter your address at checkout and track delivery in <a href="?page=orders">My orders</a>.</p>
+            <p>Free delivery across India. Enter your address at checkout and track delivery in <a href="?page=orders">My orders</a>. <a href="/?page=policies&policy=shipping">View consumer policies</a>.</p>
           </details>
           <details>
             <summary>Fit &amp; care</summary>
@@ -226,6 +359,19 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           </details>
         </div>
       </div>
+      <section className="pdpSpecsWrap" aria-label="Product specifications">
+        <details className="pdpAccordion" open>
+          <summary>Product highlights</summary>
+          <dl className="pdpKvGrid">
+            {highlights.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </section>
       {!!alternatives.length && <ProductRow {...account} products={alternatives} heading="More styles" sectionId="similar"/>}
       <section className="spread">
         <div dangerouslySetInnerHTML={{__html:flatHTML(id)}}/>

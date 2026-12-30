@@ -23,20 +23,17 @@ body .merchRow .merchHead h2 {
 .merchPhoto {aspect-ratio:1;position:relative;overflow:hidden;background:#e8e7e6}
 .merchPhoto>div,.merchPhoto .photo {position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0}
 .merchPhoto>div {mix-blend-mode:multiply;transition:opacity .32s}
-.merchPhoto>div+div {opacity:0}
 .merchGrid small,.bestSave {position:absolute;background:#fffe;color:#111}
 .merchGrid small {top:10px;left:10px;font-size:11px;text-transform:uppercase;padding:6px 8px;line-height:1.2}
-.bestSave {right:6px;top:6px;border-radius:50%;display:grid;place-items:center;width:40px;height:40px}
-.bestSave svg {width:17px;fill:none;stroke:currentColor;stroke-width:1.7}
-.bestSave[aria-pressed=true] svg {fill:#ca1827;stroke:#ca1827}
+.bestSave {right:6px;top:6px;border-radius:50%;display:grid;place-items:center;width:28px;height:28px}
+.bestSave svg {width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.7}
+.bestSave[aria-pressed=true] svg {fill:#000;stroke:#000}
 .merchGrid strong {display:block;text-transform:uppercase;font-weight:400;margin:12px 39px 4px 9px;overflow-wrap:break-word;min-height:2.76em}
 .merchPrice {padding:0 8px 6px 9px;display:flex;gap:7px;flex-wrap:wrap}
 .merchPrice s {font-size:.9em;color:#626262}
 .bestBuy {position:absolute;top:100cqw;right:0;width:36px;height:44px;font-size:22px;line-height:1;color:#111}
 .bestBuy span {font-weight:300}
 @media(hover:hover){
-  .merchGrid a:hover .merchPhoto>div:first-child{opacity:0}
-  .merchGrid a:hover .merchPhoto>div+div{opacity:1}
   .bestBuy:hover,.bestSave:hover{color:#111;background:#f4f4f4}
 }
 @media(max-width:1100px){.merchGrid{grid-auto-columns:calc((100% - 3 * var(--gap))/4)}}
@@ -47,7 +44,7 @@ body .merchRow .merchHead h2 {
   .merchGrid strong{margin-left:3px;margin-right:31px;font-size:12px}
   .merchPrice{padding-left:3px}
   .merchGrid small{font-size:10px;left:6px;top:7px;padding:5px}
-  .bestSave{width:34px;height:34px;right:4px;top:4px}
+  .bestSave{width:28px;height:28px;right:4px;top:4px}
   .bestBuy{width:31px;height:40px}
 }
 @media(prefers-reduced-motion:reduce){.merchPhoto>div{transition:none}}
@@ -69,3 +66,22 @@ body .merchRow .merchHead h2 {
 }
 @keyframes photoSkeleton {from{background-position:100% 0}to{background-position:-100% 0}}
 @keyframes photoReveal {from{opacity:0}to{opacity:1}}
+
+@media (max-width: 760px) {
+  body :is(#drop, #similar, #pairing).merchRow .merchGrid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 40%;
+    gap: 6px;
+    margin-inline: calc(-1 * var(--frame));
+    padding-inline: var(--frame);
+    scroll-padding-inline: var(--frame);
+    scroll-snap-type: x mandatory;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :is(#drop, #similar, #pairing) .merchGrid::-webkit-scrollbar {
+    display: none;
+  }
+}

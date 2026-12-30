@@ -1,7 +1,7 @@
 import FitFinder from './FitFinder'
 import { updateWishlist } from '../data/wishlist'
 import { useEffect, useRef, useState } from 'react'
-import { names, prices, mrp, money, link, flatHTML, wornHTML, removedProducts, customGalleriesMap, productGallery } from '../data/catalog'
+import { names, prices, mrp, money, link, cardModelHTML, removedProducts, customGalleriesMap, productGallery } from '../data/catalog'
 import office from '../assets/occasions/office-card.webp'
 import weekend from '../assets/occasions/weekend-card.webp'
 import evening from '../assets/occasions/evening-card.webp'
@@ -57,7 +57,7 @@ export default function HomeEdits(props) {
 export function NewIn(props) {
   const products = [...names.keys()].reverse()
     .filter(i => names[i] && !removedProducts.has(i) && names[i].trim().toLowerCase() !== 'demo')
-    .slice(0, 6)
+    .slice(0, 12)
   return <ProductRow {...props} products={products} fresh />
 }
 
@@ -67,7 +67,7 @@ function cardImage(html) {
 
 function modelImage(i) {
   const model = customGalleriesMap.get(i)?.findIndex(photo => photo.slot === 'model')
-  return model >= 0 ? productGallery(i)[model].html : wornHTML(i)
+  return model >= 0 ? productGallery(i)[model].html : cardModelHTML(i)
 }
 
 function ProductPhoto({ i, visible }) {
@@ -93,7 +93,6 @@ function ProductPhoto({ i, visible }) {
   return (
     <div ref={photo} className="merchPhoto" aria-hidden="true" data-ready={ready}>
       <div dangerouslySetInnerHTML={{__html:visible ? cardImage(modelImage(i)) : ''}} />
-      <div dangerouslySetInnerHTML={{__html:visible ? cardImage(flatHTML(i)) : ''}} />
     </div>
   )
 }

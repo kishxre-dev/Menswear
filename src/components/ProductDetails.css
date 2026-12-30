@@ -25,11 +25,10 @@ body .store.pdp .path{font-size:12px;text-transform:none;padding:18px 0 36px;mar
 body .store.pdp .detail{display:grid;grid-template-columns:2fr 1fr;gap:4vw;align-items:start;margin-bottom:24px}
 body .store.pdp .detail>div:first-child{display:block;min-width:0}
 .photoGrid,.spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.photoGrid button{display:grid;align-items:center;aspect-ratio:4/5;overflow:hidden;background:#efeeec;cursor:zoom-in;padding:0}
+.photoGrid button{display:grid;align-items:center;aspect-ratio:4/5;overflow:hidden;background:#efeeec;cursor:pointer;padding:0}
 .photoGrid button:only-child{grid-column:span 2;max-width:600px;width:100%;justify-self:center}
 .pdp :is(.photoGrid,.spread,.styles) .photo{width:100%;aspect-ratio:4/5;mix-blend-mode:normal}
 .pdp :is(.photoGrid,.spread,.styles) :is(.flat,.streetwear){aspect-ratio:1}
-.photoGrid button[aria-pressed=true]{cursor:zoom-out}
 .photoGrid button[aria-pressed=true] .photo{transform:scale(1.6)}
 .pdp .info{min-width:0;position:sticky;top:84px;font-size:14px}
 .pdp .nameLine{display:flex;justify-content:space-between;align-items:start}
@@ -53,17 +52,25 @@ body .store.pdp .info h1.title,body .store.pdp .spread h2{font:400 clamp(32px,2.
 .pdp #warning:empty{display:none}
 .pdp .info details{border-top:1px solid #ddd;padding:14px 0;margin-block:0}
 .pdp .dispatch a{text-decoration:underline}
-.pdp .spread{padding:5% 7%;gap:5%;align-items:center}
-body .store.pdp .spread h2{font-size:clamp(34px,4vw,80px)!important;color:inherit;margin:14px 0 20px}
+.pdp .spread{
+  width:min(92%,1200px);
+  margin-inline:auto;
+  padding-block:clamp(20px,2vw,32px);
+  grid-template-columns:min(42%,415px) minmax(0,1fr);
+  gap:clamp(24px,4vw,56px);
+  align-items:start;
+}
+.pdp .spread small{display:block;line-height:1.3}
+.pdp .spread .productFacts{margin:0}
+.pdp .spread .productFacts>div{padding:10px 0}
+body .store.pdp .spread h2{display:block;font-size:clamp(30px,3vw,46px)!important;line-height:1.1!important;color:inherit;margin:6px 0 16px}
 .productFacts>div{border-top:1px solid #ddd;padding:12px 0}
 .productFacts dd{font-weight:400}
 .pdp section.merchRow{padding:4% 3.15%}
 
-
-
 @media(min-width:901px){
 .pdp .detail :is(.coverpic,.gallery){display:none}
-.pdp .merchGrid{grid-auto-columns:calc((100% - 3 * var(--gap))/4)}
+
 }
 @media(max-width:900px){
 body .store.pdp .detail{grid-template-columns:100%;gap:16px}
@@ -72,9 +79,12 @@ body .store.pdp .detail{grid-template-columns:100%;gap:16px}
 .pdp .detail .gallery{display:flex;flex-direction:row;margin:8px 0;justify-content:center}
 .pdp .info{position:static}
 body .store.pdp .path{padding:14px 0}
-.pdp .spread{grid-template-columns:100%;gap:24px;padding:32px 5%}
-
 .pdp section.merchRow{padding-block:30px}
+}
+@media(max-width:700px){
+.pdp .spread{width:calc(100% - 32px);grid-template-columns:100%;gap:18px}
+.pdp .spread>div:first-child{width:min(86%,315px);justify-self:center}
+
 }
 .pdp :is(.photoGrid,.spread,.styles) :is(.p0,.p1,.p2){background-size:251.25% 201%}
 .pdp :is(.photoGrid,.spread,.styles) .p0{background-position:8% 0}
@@ -88,10 +98,138 @@ body .store.pdp .path{padding:14px 0}
 
 .pdp .photoGrid .galleryPhoto,
 .pdp .detail .coverpic .galleryPhoto { aspect-ratio:4/5; mix-blend-mode:normal }
-.pdp .detail .coverpic { touch-action:pan-y }
+.pdp .detail .coverpic { touch-action:pan-y; cursor:pointer }
 .pdp .gallery .galleryPhoto { aspect-ratio:4/5 }
 @media(max-width:900px) {
   body .store.pdp .detail .gallery { gap:6px; flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; scrollbar-width:none }
   body .store.pdp .detail .gallery button { flex:0 0 calc((100% - 30px)/6); max-width:72px; min-width:0 }
   body .store.pdp .detail .coverpic:has(.galleryPhoto) { aspect-ratio:4/5 }
+}
+
+.pdpSpecsWrap {
+  margin: 16px 3.15% 28px;
+  border-top: 1px solid #e6e6e4;
+}
+.pdpAccordion {
+  border-bottom: 1px solid #e6e6e4;
+  padding: 20px 0;
+}
+.pdpAccordion summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #111;
+}
+.pdpAccordion summary::-webkit-details-marker { display: none }
+.pdpAccordion summary::after {
+  content: '+';
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e6e6e4;
+  background: #fafaf9;
+  font-size: 16px;
+  font-weight: 400;
+  color: #111;
+}
+.pdpAccordion[open] summary::after { content: '−' }
+.pdpKvGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 36px;
+  margin: 18px 0 0;
+}
+.pdpKvGrid > div {
+  padding: 12px 0;
+  border-bottom: 1px solid #ececea;
+}
+.pdpKvGrid > div.full { grid-column: 1 / -1 }
+.pdpKvGrid dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #626262;
+  margin-bottom: 4px;
+}
+.pdpKvGrid dd {
+  margin: 0;
+  font-size: 14px;
+  color: #111;
+}
+.pdpDetailTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.pdpDetailTabs button {
+  padding: 9px 16px;
+  border: 1px solid #d4d4d1;
+  background: #fff;
+  color: #444;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pdpDetailTabs button:hover {
+  border-color: #111;
+  color: #111;
+}
+.pdpDetailTabs button[aria-selected='true'] {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+  font-weight: 600;
+}
+.pdpTabBody { margin-top: 18px }
+.pdpSubHead {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #626262;
+}
+.pdpDescBody {
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #333;
+}
+.pdpDescBody p { margin: 0 0 10px }
+@media (max-width: 760px) {
+  .pdpSpecsWrap { margin: 12px 16px 20px }
+  .pdpKvGrid { grid-template-columns: 1fr }
+}
+
+.pdp .info .pdpDetailTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 4px;
+  margin-top: 12px;
+}
+.pdp .info .pdpDetailTabs button {
+  min-width: 0;
+  padding: 8px 2px;
+  font-size: clamp(12px, 1vw, 13px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pdp .info .pdpKvGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.pdp .info .pdpKvGrid > div { padding: 8px 0 }
+.pdp .info .pdpTabBody { margin-top: 12px }
+@media (max-width: 380px) {
+  .pdp .info .pdpDetailTabs { grid-template-columns: repeat(2, 1fr) }
+  .pdp .info .pdpDetailTabs button:last-child { grid-column: 1 / -1 }
 }
