@@ -40,9 +40,9 @@ export function PaymentReturn({ onCartChange }) {
   return <Receipt order={order} />
 }
 
-function Receipt({ order, demo = false }) {
+function Receipt({ order }) {
   const heading = useRef(null)
-  const [tracking, setTracking] = useState(false)
+  const cod = order.payment === 'COD'
   useEffect(() => {
     window.scrollTo(0, 0)
     heading.current.focus({ preventScroll: true })
@@ -63,7 +63,7 @@ function Receipt({ order, demo = false }) {
         </svg>
       </div>
       <h2 id="confirmedTitle" ref={heading} tabIndex={-1}>Order confirmed</h2>
-      <p>{demo ? 'Demo checkout complete. No order was placed or payment taken.' : 'Thank you for your order. Your payment was received.'}</p>
+      <p>{cod ? 'Thank you for your order. Please pay on delivery.' : 'Thank you for your order. Your payment was received.'}</p>
       <div className="receiptDate">Order <b>#{order.id.slice(0,8).toUpperCase()}</b> · {placed.toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})}</div>
       <div className="receiptDelivery">
         <div className="receiptPin">
@@ -88,48 +88,59 @@ function Receipt({ order, demo = false }) {
       </div>
       <div className="receiptTotal">
         <small>Order total</small><strong>{money(order.total)}</strong>
-        <span>{count} {count === 1 ? 'item' : 'items'} · {demo ? 'Demo' : 'Paid'}</span><span>Inclusive of all taxes</span>
+        <span>{count} {count === 1 ? 'item' : 'items'} · {cod ? 'Cash on delivery' : 'Paid'}</span><span>Inclusive of all taxes</span>
       </div>
-      {demo ? <button className="receiptTrack" aria-expanded={tracking} onClick={() => setTracking(!tracking)}>Track order →</button>
-        : <a className="receiptTrack" href="?page=orders">Track order →</a>}
-      {tracking && <p role="status">Demo order · Shipment tracking starts after dispatch.</p>}
+      <a className="receiptTrack" href="?page=orders">Track order →</a>
       <a className="receiptContinue" href="?page=shop">Continue shopping</a>
       <div className="receiptHelp">Need help? <a href="/#shoppingHelp">Shopping FAQ</a></div>
     </section>
   )
 }
 
-function DemoPayment({ amount, onComplete }) {
-  const [stage, setStage] = useState('idle')
-  const processing = useRef(null)
-  const reset = () => setStage('idle')
-  useEffect(() => {
-    if (stage !== 'processing') return
-    processing.current.showModal()
-    const timer = setTimeout(onComplete, 2400)
-    return () => clearTimeout(timer)
-  }, [stage, onComplete])
-
-  return <>
-    <button className="ohBlack" disabled={stage !== 'idle'} onClick={() => setStage('processing')}>Pay {money(amount)}</button>
-    <small>Demo checkout · No money will be charged.</small>
-    {stage === 'processing' && <dialog ref={processing} className="ohConfirmation" onCancel={reset} aria-label="Demo payment">
-      <div className="ohLoader" aria-hidden="true" />
-      <h2 role="status">Processing payment…</h2>
-      <p>Demo UPI payment · {money(amount)}</p>
-      <button className="ohLink" onClick={reset}>Cancel</button>
-    </dialog>}
-
-  </>
-}
-
-export default function Payment({address, quote, cart, change, navigate, step, unavailable}) {
+export default function Payment({address, quote, cart, change, navigate, step, unavailable, online, onCartChange}) {
   const [receipt, setReceipt] = useState(null)
-  if (receipt) return <Receipt demo order={receipt} />
+  const [method, setMethod] = useState('COD')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const attempt = useRef(null)
+
+  async function placeOrder() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      if (JSON.stringify(readCart()) !== JSON.stringify(cart)) throw Error('Your bag changed. Review it before ordering.')
+      const lines = cart.map(([i, size, color]) => ({ i, size, color }))
+      const payload = { ...address, method, lines, expected: quote.total }
+      const fingerprint = JSON.stringify(payload)
+      if (attempt.current?.fingerprint !== fingerprint) {
+        attempt.current = { fingerprint, id: crypto.randomUUID() }
+      }
+      const order = await apiPost('checkout', { ...payload, id: attempt.current.id })
+      if (order.status === 'Awaiting payment') {
+        if (!order.url) throw Error('Payment link pending. Check My orders before retrying.')
+        location.assign(order.url)
+        return
+      }
+      if (order.status === 'Cancelled') {
+        attempt.current = null
+        throw Error('Order cancelled. Please try again.')
+      }
+      if (!order.id || !order.lines) throw Error('Check My orders before retrying.')
+      setReceipt(order)
+      if (JSON.stringify(readCart()) === JSON.stringify(cart)) onCartChange([])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (receipt) return <Receipt order={receipt} />
   const items = new Map()
-  for (const [i,size] of cart) {
-    const key = i + ':' + size
-    if (!items.has(key)) items.set(key,{i,size,qty:0})
+  for (const [i,size,color] of cart) {
+    const key = JSON.stringify([i, size, color])
+    if (!items.has(key)) items.set(key,{i,size,color,qty:0})
     items.get(key).qty++
   }
   const total = money(quote.total)
@@ -171,17 +182,21 @@ export default function Payment({address, quote, cart, change, navigate, step, u
             {!address ? 'Add delivery address' : step === 1 ? 'Continue to summary' : 'Continue to payment'}
           </button> : <>
         <h2>Payment method</h2>
-        <label><input type="radio" checked readOnly /> <span>UPI<small>Pay via your preferred UPI app</small></span><em>UPI</em></label>
-        <DemoPayment amount={quote.total} onComplete={() => setReceipt({
-          id: 'DEMO-001', date: new Date(), total: quote.total, customer: address, lines: cart,
-        })} />
+        <label><input type="radio" name="method" disabled={busy} checked={method === 'COD'} onChange={() => setMethod('COD')} />
+          <span>Cash on delivery<small>Pay when your order arrives</small></span></label>
+        {online && <label><input type="radio" name="method" disabled={busy} checked={method === 'Online'} onChange={() => setMethod('Online')} />
+          <span>Pay online<small>Continue to Razorpay</small></span></label>}
+        {error && <p role="alert">{error}</p>}
+        <button type="button" className="ohBlack" disabled={busy} onClick={placeOrder}>
+          {busy ? 'Placing order…' : method === 'COD' ? 'Place order · ' + total : 'Pay ' + total}
+        </button>
         </>}
       </section>
       <aside>
         <h2>Order summary</h2>
-        {[...items].map(([key,{i,size,qty}]) => <div className="ohItem" key={key}>
+        {[...items].map(([key,{i,size,color,qty}]) => <div className="ohItem" key={key}>
           <div dangerouslySetInnerHTML={{__html:flatHTML(i)}}/>
-          <div>{names[i]}<small>{tones[i]} / {size}<br/>Qty {qty}</small></div>
+          <div>{names[i]}<small>{color || tones[i]} / {size}<br/>Qty {qty}</small></div>
           <span>{money(prices[i]*qty)}</span>
         </div>)}
         <div className="ohBill">

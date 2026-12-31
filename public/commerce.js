@@ -202,7 +202,7 @@ async function admin(action='list',data={}){
  $('#bodyArea').innerHTML=`<div class="split"><h2>${orders.length} orders</h2><button class="mini" onclick="location.reload()">Sign out</button></div><div class="layout"><div>${orders.map(o=>orderHTML(o,true)).join('')||'<p>No orders yet.</p>'}</div><div><h2>Inventory</h2>
  ${names.map((n,i)=>{const sku='OH-'+String(i+1).padStart(3,'0'),rows=stock.filter(x=>x.sku===sku);return '<details '+(sku===data.sku?'open':'')+'><summary>'+sku+' · '+n+' ('+rows.reduce((s,x)=>s+x.qty,0)+')</summary>'+rows.map(x=>'<form class="split" data-sku="'+sku+'" data-size="'+x.size+'" data-old="'+x.qty+'">'+x.size+'<input aria-label="Stock" type="number" required min="0" max="99999" value="'+x.qty+'"><button class="mini">Save</button></form>').join('')+'</details>'}).join('')}</div></div>`
  el.querySelectorAll('[data-sku]').forEach(f=>f.onsubmit=e=>{e.preventDefault();admin('stock',{...f.dataset,old:+f.dataset.old,qty:f.querySelector('input').valueAsNumber}).catch(fail)})
- el.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>{if(confirm('Mark order '+b.dataset.next+'?'))admin('status',{id:b.dataset.order,status:b.dataset.next}).catch(fail)})
+ el.querySelectorAll('[data-order]').forEach(b=>b.onclick=async()=>{if(await window.storeDialog.confirm({title:'Update order?',message:'Mark order #'+b.dataset.order.slice(0,8)+' as '+b.dataset.next+'?',action:'Mark as '+b.dataset.next.toLowerCase(),danger:b.dataset.next==='Cancelled'}))admin('status',{id:b.dataset.order,status:b.dataset.next}).catch(fail)})
 }
 async function init(){
  const label={cart:'Your bag',checkout:'Checkout',admin:'Store admin',orders:'My orders'}[route]
@@ -599,7 +599,7 @@ items.onclick=async e=>{
  if(!account.logged){sessionStorage.wantItem=String(i);location.href=url('Wishlist');return}
  btn.disabled=true
  try{saved=new Set(await sessionAction('favourite',{item:i,save:!saved.has(i)}))}
- catch(err){alert(err.message);return}finally{btn.disabled=false}
+ catch(err){window.storeDialog.wishlistError(err);return}finally{btn.disabled=false}
  if(scope==='Wishlist'&&!saved.size){store.innerHTML=emptyView('wish');return}
  btn.setAttribute('aria-pressed',saved.has(i))
  if(scope==='Wishlist')draw()

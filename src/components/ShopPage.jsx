@@ -136,7 +136,7 @@ export default function ShopPage({ params, member, items, onSaved }) {
     try {
       onSaved(await updateWishlist(member, i, !saved.has(i)))
     } catch (err) {
-      alert(err.message)
+      window.storeDialog.wishlistError(err)
     } finally {
       btn.disabled = false
     }
@@ -299,15 +299,17 @@ export default function ShopPage({ params, member, items, onSaved }) {
                 const firstBatch = showPromo ? list.slice(0, splitAt) : list
                 const secondBatch = showPromo ? list.slice(splitAt) : []
 
-                const renderCard = (i) => (
-                  <article key={i}>
+                const renderCard = (i) => {
+                  const soldOut = stock?.[i]?.length === 0
+                  return (
+                  <article key={i} data-sold-out={soldOut}>
                     <a href={link(i)}>
                       <div className="pack">
                         <span dangerouslySetInnerHTML={{ __html: productImages[i] || (i >= 20 && i <= 25) ? cardModelHTML(i) : flatHTML(i) }} />
-                        {stock && !stock[i].length ? <em>Sold out</em> : null}
+                        {soldOut && <small className="soldBadge">Sold out</small>}
                       </div>
                     </a>
-                    <button
+                    {!soldOut && <button
                       type="button"
                       data-like={i}
                       aria-label={'Save ' + names[i]}
@@ -317,7 +319,7 @@ export default function ShopPage({ params, member, items, onSaved }) {
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
                       </svg>
-                    </button>
+                    </button>}
                     <div className="cardMeta">
                       <div className="cardInfo">
                         <a href={link(i)} className="cardTitle">
@@ -331,17 +333,18 @@ export default function ShopPage({ params, member, items, onSaved }) {
                           {sale(i) && <s>{money(mrp[i])}</s>}
                         </span>
                       </div>
-                      <button
+                      {!soldOut && <button
                         type="button"
                         className="cardAdd"
                         aria-label={'Add ' + names[i]}
                         onClick={() => window.pick?.(i)}
                       >
                         +
-                      </button>
+                      </button>}
                     </div>
                   </article>
-                )
+                  )
+                }
 
                 return (
                   <>

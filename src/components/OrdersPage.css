@@ -252,3 +252,390 @@
     grid-template-columns: 1fr;
   }
 }
+.orderCard {
+  margin: 18px 0;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid #ddd;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.orderCard > header, .orderTracking, .orderLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.orderCard time, .orderTracking small { color: #626262; font-size: 12px; }
+.orderCard > header b { margin-left: auto; background: #eee; padding: 6px 10px; font-size: 12px; }
+.orderCard .orderSteps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  position: relative;
+  margin: 28px 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: clamp(10px, 2.7vw, 13px);
+}
+.orderSteps::before, .orderSteps::after {
+  content: '';
+  position: absolute;
+  left: 12.5%;
+  top: 6px;
+  width: 75%;
+  height: 2px;
+  background: #ddd;
+}
+.orderSteps::after {
+  background: #141414;
+  transform-origin: left;
+  transform: scaleX(var(--progress));
+  transition: transform .65s ease;
+}
+.orderSteps li { position: relative; z-index: 1; color: #717171; }
+.orderSteps li::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 0 auto 9px;
+  border-radius: 50%;
+  background: #ddd;
+  box-shadow: 0 0 0 4px white;
+}
+.orderSteps .reached { color: #111; font-weight: 600; }
+.orderSteps .reached::before { background: #111; }
+.orderSteps [aria-current]::before { outline: 1px solid #111; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .orderSteps::after { animation: orderProgress .75s ease-out; }
+  .orderSteps [aria-current]::before { animation: orderPulse 1s ease-out 2; }
+}
+@keyframes orderProgress { from { transform: scaleX(0); } }
+@keyframes orderPulse { 50% { box-shadow: 0 0 0 9px #1112; } }
+.orderTracking { padding: 16px; background: #f5f5f3; margin-bottom: 16px; }
+.orderTracking > div { flex: 1 1 200px; min-width: 0; }
+.orderTracking small { display: block; margin: 4px 0 10px; }
+.orderTracking code { user-select: all; }
+.orderTracking button { text-decoration: underline; padding: 10px 0; }
+.orderCard .orderTracking a { padding: 12px; background: #111; color: white; }
+.orderLine { justify-content: space-between; border-bottom: 1px solid #eee; padding: 12px 0; }
+.orderCard summary { cursor: pointer; padding-top: 14px; }
+@media(max-width:480px) {
+  .orderCard { font-size: 13px; }
+  .orderCard > header time { order: 3; width: 100%; }
+}
+
+.orderMediaRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+
+.orderStack {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.orderStackTile {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border: 2px solid #fff;
+  background: #efeeec;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  transition: transform 0.18s ease;
+}
+
+.orderStack.multi .orderStackTile + .orderStackTile {
+  margin-left: -34px;
+}
+
+.orderStack.multi:hover .orderStackTile {
+  transform: translateX(calc(var(--stack-i, 0) * 6px));
+}
+
+.orderStackTile .photo,
+.orderMediaThumb .photo {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+.orderThumbFallback {
+  background: #e9e9e7;
+}
+
+.orderStackMore {
+  position: relative;
+  margin-left: -18px;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.orderMediaMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.orderViewBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #111;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.orderMediaModal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 760px);
+  max-height: min(86vh, 720px);
+  padding: 0;
+  border: 1px solid #e2e2df;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.orderMediaModal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.orderMediaModal::backdrop {
+  background: rgba(17, 17, 17, 0.52);
+  backdrop-filter: blur(2px);
+}
+
+.orderMediaHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e6e6e4;
+  background: #fff;
+}
+
+.orderMediaTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.orderMediaTitle > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.orderMediaEyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6f6f6c;
+}
+
+.orderMediaTitle strong {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #111;
+}
+
+.orderMediaBadge {
+  padding: 3px 8px;
+  background: #f2f2ef;
+  color: #111;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.orderMediaHead small {
+  font-size: 12px;
+  color: #666;
+}
+
+.orderMediaClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid #dcdcd9;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.orderMediaClose:hover {
+  background: #111;
+  border-color: #111;
+  color: #fff;
+}
+
+.orderMediaBody {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.orderMediaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.orderMediaItem {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ececea;
+  background: #fff;
+  color: #111 !important;
+  text-decoration: none !important;
+  transition: border-color 0.15s ease;
+}
+
+.orderMediaItem:hover {
+  border-color: #111;
+}
+
+.orderMediaThumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #f3f3f1;
+}
+
+.orderMediaInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  font-size: 13px;
+}
+
+.orderMediaInfo strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #111;
+}
+
+.orderMediaSub {
+  font-size: 12px;
+  color: #666;
+}
+
+.orderMediaInfo b {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111;
+}
+
+.orderMediaFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  border-top: 1px solid #e6e6e4;
+  background: #fafaf9;
+  font-size: 13px;
+  color: #555;
+}
+
+.orderMediaFoot strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111;
+}
+
+.orderActionsRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.orderActionsRow details {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.orderReorderBtn {
+  margin-top: 10px;
+  padding: 9px 18px;
+  border: 1px solid #111;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.orderReorderBtn:hover {
+  background: #fff;
+  color: #111;
+}
+
+.orderReorderNote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #555;
+}
+
+@media (max-width: 640px) {
+  .orderMediaModal {
+    width: calc(100vw - 24px);
+    max-height: 88vh;
+  }
+  .orderMediaHead,
+  .orderMediaBody,
+  .orderMediaFoot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .orderMediaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

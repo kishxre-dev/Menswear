@@ -1,6 +1,7 @@
-import { variantCode } from '../../data/variantCode.mjs'
+import AdminSelect from './AdminSelect'
+import { skuWithColour, variantCode } from '../../data/variantCode.mjs'
 import { useState } from 'react'
-import { Plus, Star, Upload, X } from 'lucide-react'
+import { Plus, Star } from 'lucide-react'
 import {
   ATTRIBUTE_DEFINITIONS,
   BOTTOM_CATEGORIES,
@@ -8,6 +9,44 @@ import {
   CATEGORY_SUBCATEGORIES,
   getCategoryAttributes,
 } from '../../data/categoryConfig'
+
+import './ProductMedia.css'
+
+const guideProducts = {
+  Shirts: 'blue-oxford-shirt',
+  'T-shirts': 'washed-grey-graphic-tee',
+  Hoodies: 'sage-linen-hoodie',
+  Sweatshirts: 'sage-linen-hoodie',
+  Jackets: 'olive-utility-jacket',
+  Jeans: 'navy-pleated-trousers',
+  'Cotton Pants': 'navy-pleated-trousers',
+  Chinos: 'navy-pleated-trousers',
+  Trousers: 'navy-pleated-trousers',
+  Cargos: 'black-cargo-joggers-olive',
+  Joggers: 'black-cargo-joggers',
+  Shorts: 'black-cargo-joggers',
+  Vests: 'core-ribbed-vest',
+  Underwear: 'core-boxer-briefs',
+}
+
+function guideProduct(type, subcategory) {
+  if (type === 'Inners') return /vest/i.test(subcategory) ? guideProducts.Vests : guideProducts.Underwear
+  if (subcategory === 'Polo T-shirts') return 'mustard-knit-polo'
+  if (subcategory === 'Overshirts') return 'indigo-denim-overshirt'
+  return guideProducts[type]
+}
+
+const shotExamples = {
+  model: 'model-1',
+  model2: 'model-2',
+  model3: 'model-3',
+  model4: 'model-4',
+  front: 'front',
+  back: 'back',
+  detail: 'model-4',
+}
+
+const imageTypes = 'image/png,image/jpeg,image/webp'
 
 export { CATEGORIES }
 export const COLORS = ['Black', 'White', 'Grey', 'Blue', 'Green', 'Red', 'Beige', 'Burgundy', 'Yellow']
@@ -27,7 +66,10 @@ export const SIZE_PRESETS = {
   onesize: ['One size'],
 }
 
-export const BLANK_IMAGES = Object.fromEntries(GALLERY_SLOTS.map(({ key }) => [key, '']))
+export const BLANK_IMAGES = {
+  ...Object.fromEntries(GALLERY_SLOTS.map(({ key }) => [key, ''])),
+  model4: '',
+}
 
 export function createBlankProduct() {
   const sizes = [...SIZE_PRESETS.tops]
@@ -51,7 +93,7 @@ export function createBlankProduct() {
     detailDescription: '',
     manufacturerInfo: {
       genericName: '',
-      countryOfOrigin: 'India',
+      countryOfOrigin: 'India, Tamilnadu',
       manufacturer: 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA',
       packer: 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA',
     },
@@ -88,14 +130,17 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
     if (!mergedAttrs.fit && initial?.cut && getCategoryAttributes(initial?.type || base.type).includes('fit')) {
       mergedAttrs.fit = initial.cut
     }
-    const initColors = initial?.colors?.length ? initial.colors : initial?.color ? [initial.color] : ['Black']
+    const savedColors = initial?.colors?.length ? initial.colors : initial?.color ? [initial.color] : ['Black']
+    const initColors = savedColors.includes(initial?.color)
+      ? [initial.color, ...savedColors.filter(c => c !== initial.color)]
+      : savedColors
     const initColorGalleries = {}
     if (initial?.colorGalleries && Object.keys(initial.colorGalleries).length > 0) {
       for (const [col, list] of Object.entries(initial.colorGalleries)) {
         const slots = { ...BLANK_IMAGES }
         if (Array.isArray(list)) {
           for (const g of list) {
-            if (g.slot && g.slot in slots) slots[g.slot] = g.url
+            if (g.slot && (g.slot in slots || g.slot === 'model4')) slots[g.slot] = g.url
           }
         }
         initColorGalleries[col] = slots
@@ -114,7 +159,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
       detailDescription: initial?.detailDescription || '',
       manufacturerInfo: {
         genericName: initial?.manufacturerInfo?.genericName || '',
-        countryOfOrigin: initial?.manufacturerInfo?.countryOfOrigin || 'India',
+        countryOfOrigin: 'India, Tamilnadu',
         manufacturer: initial?.manufacturerInfo?.manufacturer || 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA',
         packer: initial?.manufacturerInfo?.packer || 'OFFHOUR APPAREL STUDIO, CHENNAI, INDIA',
       },
@@ -130,14 +175,45 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
   const isEditing = Number.isInteger(initial?.idx)
 
   const isVariant = products && form.baseIndex != null && form.baseIndex !== ''
-  const preview = isVariant
-    ? variantCode(form.baseIndex, form.color, new Set(products.map(p => p.sku)))
-    : ''
+  const usedSkus = new Set((products || []).map(p => p.sku))
+  const nextAutoIdx = products?.length ? Math.max(0, ...products.map(p => Number(p.idx) || 0)) + 1 : 0
+  const skuBaseIdx = isEditing
+    ? (initial?.baseIndex != null ? Number(initial.baseIndex) : Number(initial.idx))
+    : isVariant
+      ? Number(form.baseIndex)
+      : nextAutoIdx
+  const preview = isEditing
+    ? (initial?.sku || '')
+    : isVariant
+      ? variantCode(form.baseIndex, form.color, usedSkus)
+      : skuWithColour(nextAutoIdx, form.color)
+
+  const colorSkuMap = {}
+  const localUsed = new Set(usedSkus)
+  if (preview) localUsed.add(preview)
+  for (const sku of Object.values(initial?.colorSkus || {})) localUsed.add(sku)
+  form.colors.forEach((col, idx) => {
+    if (isEditing && Object.hasOwn(initial.colorSkus || {}, col)) {
+      colorSkuMap[col] = initial.colorSkus[col]
+    } else if (idx === 0 && preview && !Object.values(initial?.colorSkus || {}).includes(preview)) {
+      colorSkuMap[col] = preview
+    } else {
+      const code = variantCode(skuBaseIdx, col, localUsed)
+      colorSkuMap[col] = code
+      if (code) localUsed.add(code)
+    }
+  })
 
   const priceNum = Number(form.price) || 0
   const mrpNum = Number(form.mrp) || priceNum
   const discountPct = mrpNum > priceNum && priceNum > 0 ? Math.round(((mrpNum - priceNum) / mrpNum) * 100) : 0
 
+  const guide = guideProduct(form.type, form.subcategory)
+  const lowerBody = BOTTOM_CATEGORIES.has(form.type) || guide === guideProducts.Underwear
+  const sample = products?.find(product =>
+    !product.removed && product.type === form.type && product.idx !== initial?.idx &&
+    product.gallery?.length >= 5 && (!product.subcategory || product.subcategory === form.subcategory)
+  )
   const categoryOptions = CATEGORIES.includes(form.type) ? CATEGORIES : [form.type, ...CATEGORIES]
   const subcategories = CATEGORY_SUBCATEGORIES[form.type] || []
   const dynamicAttrKeys = getCategoryAttributes(form.type)
@@ -186,6 +262,15 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
 
   const availableColorChips = [...new Set([...COLORS, ...form.colors])]
 
+  const selectPrimary = (color) => {
+    setForm(prev => ({
+      ...prev,
+      color,
+      colors: [color, ...prev.colors.filter(c => c !== color)],
+      images: prev.colorGalleries[color] || { ...BLANK_IMAGES },
+    }))
+  }
+
   const toggleColor = (c) => {
     if (isVariant) {
       setForm(prev => ({ ...prev, colors: [c], color: c }))
@@ -209,7 +294,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
     const formatted = clean.charAt(0).toUpperCase() + clean.slice(1)
     setForm((prev) => {
       const exists = prev.colors.some((x) => x.toLowerCase() === formatted.toLowerCase())
-      const nextColors = exists ? prev.colors : [...prev.colors, formatted]
+      const nextColors = isVariant ? [formatted] : exists ? prev.colors : [...prev.colors, formatted]
       const nextGalleries = { ...prev.colorGalleries }
       if (!nextGalleries[formatted]) nextGalleries[formatted] = { ...BLANK_IMAGES }
       return { ...prev, colors: nextColors, color: nextColors[0], colorGalleries: nextGalleries }
@@ -228,8 +313,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
     })
   }
 
-  const handleColorMultiUpload = async (colorName, e) => {
-    const files = e.target.files
+  const handleColorMultiUpload = async (colorName, files, displaySlots) => {
     if (!files?.length) return
     setImageError('')
     try {
@@ -237,7 +321,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
       setForm((prev) => {
         const currentSlots = { ...(prev.colorGalleries?.[colorName] || BLANK_IMAGES) }
         for (const dataUrl of encoded) {
-          const emptySlot = GALLERY_SLOTS.find((s) => !currentSlots[s.key])
+          const emptySlot = displaySlots.find((s) => !currentSlots[s.key])
           if (emptySlot) currentSlots[emptySlot.key] = dataUrl
         }
         return {
@@ -249,8 +333,6 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
     } catch (err) {
       setImageError(err.message)
       onError?.(err.message)
-    } finally {
-      e.target.value = ''
     }
   }
 
@@ -296,9 +378,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
         cleanAttributes[key] = String(val).trim()
       }
     }
-    if (form.tone.trim()) {
-      cleanAttributes.colour = form.tone.trim()
-    }
+    cleanAttributes.colour = form.color
     const cleanColorGalleries = {}
     for (const col of form.colors) {
       if (form.colorGalleries?.[col]) cleanColorGalleries[col] = form.colorGalleries[col]
@@ -306,12 +386,18 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
     const primaryImages = cleanColorGalleries[form.color] || form.images
     onSubmit({
       ...form,
+      tone: form.color,
+      colorSkus: colorSkuMap,
       images: primaryImages,
       colorGalleries: cleanColorGalleries,
       cut: cleanAttributes.fit || form.cut || 'Regular Fit',
       attributes: cleanAttributes,
       price: Math.round(Number(form.price)),
       mrp: Math.round(Number(form.mrp || form.price)),
+      manufacturerInfo: {
+        ...form.manufacturerInfo,
+        countryOfOrigin: 'India, Tamilnadu',
+      },
       sizeStock: form.sizeStock,
     })
   }
@@ -322,25 +408,6 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
         <h3>General Information</h3>
       </div>
 
-      {products && (
-        <label className="ohFormField full">
-          Colour variant of
-          <select value={form.baseIndex ?? ''} onChange={event => {
-            const value = event.target.value
-            const base = products.find(p => String(p.idx) === value)
-            setForm(prev => base ? {
-              ...prev, baseIndex: base.idx, type: base.type, brand: base.brand,
-              cut: base.cut, price: base.price, mrp: base.mrp, sizes: base.sizes,
-              colors: [prev.color],
-            } : { ...prev, baseIndex: '' })
-          }}>
-            <option value="">New standalone product</option>
-            {products.filter(p => !p.removed && p.baseIndex == null).map(p => (
-              <option key={p.idx} value={p.idx}>{p.sku} — {p.name}</option>
-            ))}
-          </select>
-        </label>
-      )}
       <label className="ohFormField">
         Product Name
         <input
@@ -363,22 +430,22 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
 
       <label className="ohFormField">
         Category
-        <select value={form.type} onChange={(e) => handleCategoryChange(e.target.value)}>
+        <AdminSelect value={form.type} onChange={(e) => handleCategoryChange(e.target.value)}>
           {categoryOptions.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
-        </select>
+        </AdminSelect>
       </label>
 
       <label className="ohFormField">
         Subcategory
         {subcategories.length > 0 ? (
-          <select value={form.subcategory || ''} onChange={(e) => setForm({ ...form, subcategory: e.target.value })} required>
+          <AdminSelect value={form.subcategory || ''} onChange={(e) => setForm({ ...form, subcategory: e.target.value })} required>
             <option value="">Select subcategory</option>
             {subcategories.map((sub) => (
               <option key={sub} value={sub}>{sub}</option>
             ))}
-          </select>
+          </AdminSelect>
         ) : (
           <input
             value={form.subcategory || ''}
@@ -389,22 +456,40 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
       </label>
 
       <label className="ohFormField">
-        Colour
+        Product Code (Auto SKU)
         <input
-          required
-          value={form.tone}
-          onChange={(e) => setForm({ ...form, tone: e.target.value })}
-          placeholder="e.g. Ivory, Indigo, Charcoal"
+          readOnly
+          value={preview || 'Auto-generated on save'}
+          style={{ background: '#f5f5f3', fontWeight: 600, letterSpacing: '0.04em' }}
         />
+        {form.colors.length > 1 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {form.colors.map((c) => (
+              <span
+                key={c}
+                style={{
+                  fontSize: 11,
+                  padding: '2px 8px',
+                  
+                  background: '#f0f0ee',
+                  border: '1px solid var(--rule)',
+                  fontWeight: 600,
+                }}
+              >
+                {c}: {colorSkuMap[c] || '—'}
+              </span>
+            ))}
+          </div>
+        )}
       </label>
 
       <label className="ohFormField">
         Publication Status
-        <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+        <AdminSelect value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
           <option value="published">Published (Visible on Storefront)</option>
           <option value="draft">Draft (Hidden from Storefront)</option>
           <option value="archived">Archived</option>
-        </select>
+        </AdminSelect>
       </label>
 
       <div className="ohFormField full">
@@ -427,6 +512,7 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
                 key={c}
                 type="button"
                 className={`ohBtn sm${active ? ' primary' : ''}`}
+                aria-pressed={active}
                 onClick={() => toggleColor(c)}
               >
                 {c}
@@ -453,6 +539,16 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
             </button>
           </div>
         </div>
+        {form.colors.length > 1 && (
+          <label className="ohFormField" style={{ marginTop: 10, maxWidth: 320 }}>
+            Primary colour
+            <AdminSelect value={form.color} onChange={event => selectPrimary(event.target.value)}>
+              {availableColorChips.filter(c => form.colors.includes(c)).map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </AdminSelect>
+          </label>
+        )}
       </div>
 
       <label className="ohFormField full">
@@ -478,13 +574,13 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
           return (
             <label key={`${form.type}-${attrKey}`} className="ohFormField">
               {def.label}
-              <select value={val} onChange={(e) => setAttr(attrKey, e.target.value)}>
+              <AdminSelect value={val} onChange={(e) => setAttr(attrKey, e.target.value)}>
                 <option value="">Select {def.label.toLowerCase()}</option>
                 {hasCustomVal && <option value={val}>{val}</option>}
                 {def.options.map((opt) => (
                   <option key={opt} value={opt}>{opt}</option>
                 ))}
-              </select>
+              </AdminSelect>
             </label>
           )
         }
@@ -511,36 +607,6 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
           value={form.detailDescription || ''}
           onChange={(e) => setForm({ ...form, detailDescription: e.target.value })}
           placeholder="Optional extra description about silhouette, weave, and styling"
-        />
-      </label>
-
-      <label className="ohFormField">
-        Generic Name
-        <input
-          type="text"
-          value={form.manufacturerInfo?.genericName || ''}
-          onChange={(e) =>
-            setForm((prev) => ({
-              ...prev,
-              manufacturerInfo: { ...prev.manufacturerInfo, genericName: e.target.value },
-            }))
-          }
-          placeholder="e.g. Shirt"
-        />
-      </label>
-
-      <label className="ohFormField">
-        Country of Origin
-        <input
-          type="text"
-          value={form.manufacturerInfo?.countryOfOrigin || ''}
-          onChange={(e) =>
-            setForm((prev) => ({
-              ...prev,
-              manufacturerInfo: { ...prev.manufacturerInfo, countryOfOrigin: e.target.value },
-            }))
-          }
-          placeholder="India"
         />
       </label>
 
@@ -631,16 +697,16 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <span>Sizes &amp; Size-wise Stock</span>
           {!isEditing && (
-            <select
+            <AdminSelect
               className="ohSelect"
-              value={form.sizePreset}
+              aria-label="Size preset" value={form.sizePreset}
               onChange={(e) => handlePresetChange(e.target.value)}
               style={{ width: 'auto' }}
             >
               <option value="tops">Tops / Innerwear (S–XXL)</option>
               <option value="waist">Bottomwear Waist (28–36)</option>
               <option value="onesize">One size</option>
-            </select>
+            </AdminSelect>
           )}
         </div>
         <div className="ohStockGrid">
@@ -675,66 +741,83 @@ export default function ProductForm({ products, initial, submitLabel, saving, on
 
       {form.colors.map((colorName, colorIdx) => {
         const slots = form.colorGalleries?.[colorName] || BLANK_IMAGES
+        const displaySlots = slots.model4
+          ? [
+              ...GALLERY_SLOTS.slice(0, 3),
+              { key: 'model4', label: 'Model 4' },
+              ...GALLERY_SLOTS.slice(3),
+            ].filter(({ key }) => key !== 'detail' || slots.detail)
+          : GALLERY_SLOTS
+        const filled = displaySlots.filter(({ key }) => slots[key]).length
+        const remaining = displaySlots.length - filled
+        function upload(files) {
+          if (files.length > remaining) {
+            setImageError('Only ' + remaining + ' empty slots for ' + colorName + '.')
+            return
+          }
+          handleColorMultiUpload(colorName, files, displaySlots)
+        }
         return (
-          <div key={colorName} className="ohFormField full" style={{ border: '1px solid var(--rule)', borderRadius: 10, padding: 14, background: '#fff' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <strong>
-                {colorName} {colorIdx === 0 ? '(Primary)' : ''} — 6 Image Slots
-              </strong>
-              <label className="ohBtn sm" style={{ cursor: 'pointer' }}>
-                <Upload size={14} />
-                <span>Upload multiple {colorName} images</span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/png,image/jpeg,image/webp"
-                  style={{ display: 'none' }}
-                  onChange={(e) => handleColorMultiUpload(colorName, e)}
-                />
+          <section key={colorName} className="full productMedia" aria-label={colorName + ' images'}>
+            <div className="mediaHeader">
+              <div>
+                <strong>{colorName}{colorIdx === 0 && ' · Primary'}</strong>
+                <small>{colorSkuMap[colorName]}</small>
+              </div>
+              <span aria-live="polite">{filled} / {displaySlots.length} images</span>
+            </div>
+            <div className="mediaWorkspace">
+              <label className="mediaDrop"
+                onDragOver={event => event.preventDefault()}
+                onDrop={event => {
+                  event.preventDefault()
+                  upload(event.dataTransfer.files)
+                }}>
+                <span>{remaining ? 'Drop images here' : 'All slots filled'}
+                  <small>{remaining ? 'JPG, PNG or WebP · Up to 4 MB each' : 'Select a photo below to replace it'}</small>
+                </span>
+                {remaining > 0 && <>
+                  <b>Browse files</b>
+                  <input type="file" multiple accept={imageTypes} aria-label={'Upload multiple ' + colorName + ' images'}
+                    onChange={event => {
+                      upload([...event.target.files])
+                      event.target.value = ''
+                    }} />
+                </>}
               </label>
-            </div>
-
-            <div className="ohUploadGrid" style={{ marginTop: 10 }}>
-              {GALLERY_SLOTS.map(({ key, label }) => (
-                <div key={`${colorName}-${key}`} className="ohUploadSlot">
-                  <div className="ohUploadPreview">
-                    {slots[key] ? (
-                      <>
-                        <img src={slots[key]} alt={`${colorName} ${label}`} />
-                        <button
-                          type="button"
-                          aria-label={`Remove ${colorName} ${label}`}
-                          onClick={() => removeColorSlot(colorName, key)}
-                          style={{
-                            position: 'absolute',
-                            top: 4,
-                            right: 4,
-                            width: 22,
-                            height: 22,
-                            borderRadius: '50%',
-                            background: 'rgba(17,17,17,0.8)',
-                            color: '#fff',
-                            display: 'grid',
-                            placeItems: 'center',
-                            zIndex: 2,
-                          }}
-                        >
-                          <X size={12} />
+              <div className="mediaShots">
+                {displaySlots.map(({ key, label }) => {
+                  const sampleUrl = sample?.gallery.find(photo => photo.slot === key)?.url
+                  const exampleUrl = sampleUrl || (guide && '/products/' + guide + '-' + shotExamples[key] + '.webp')
+                  return (
+                    <div key={key} className="mediaShot">
+                      <label>
+                        <span className="shotFrame">
+                          {slots[key] ? <img src={slots[key]} alt={colorName + ' ' + label} /> : (
+                            <span className={'shotGuide guide-' + key + (lowerBody ? ' lowerBody' : '')} aria-hidden="true"
+                              style={{ backgroundImage: exampleUrl ? 'url(' + JSON.stringify(exampleUrl) + ')' : 'none' }}>
+                              <span>{exampleUrl ? 'Example' : label}</span>
+                            </span>
+                          )}
+                        </span>
+                        <span className="shotName">{label}</span>
+                        <span className="shotAction">{slots[key] ? 'Replace' : 'Upload'}</span>
+                        <input type="file" accept={imageTypes}
+                          aria-label={(slots[key] ? 'Replace ' : 'Upload ') + colorName + ' ' + label}
+                          onChange={event => handleColorSlotUpload(colorName, key, event)} />
+                      </label>
+                      {slots[key] && (
+                        <button type="button" aria-label={'Remove ' + colorName + ' ' + label}
+                          onClick={() => removeColorSlot(colorName, key)}>
+                          Remove
                         </button>
-                      </>
-                    ) : (
-                      <span>{label}</span>
-                    )}
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => handleColorSlotUpload(colorName, key, e)}
-                  />
-                </div>
-              ))}
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          </section>
         )
       })}
 

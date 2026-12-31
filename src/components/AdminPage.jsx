@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import Toast from './Toast'
+import ConfirmDialog from './admin/ConfirmDialog'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -17,7 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { money, refreshCatalog } from '../data/catalog'
+import { colors as catalogColors, money, productImages, refreshCatalog } from '../data/catalog'
 import ProductForm, { BLANK_IMAGES, createBlankProduct } from './admin/ProductForm'
 import ProductManager from './admin/ProductManager'
 import InventoryManager from './admin/InventoryManager'
@@ -28,10 +30,12 @@ import GarmentRackBar from './admin/GarmentRackBar'
 import '../styles/admin.css'
 
 export default function AdminPage() {
+  const ask = useRef(null)
   const [authenticated, setAuthenticated] = useState(false)
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authError, setAuthError] = useState('')
   const [showKey, setShowKey] = useState(false)
+  const [synced, setSynced] = useState(null)
   const [data, setData] = useState(null)
   const [tab, setTab] = useState('overview')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -43,12 +47,16 @@ export default function AdminPage() {
   const editDialogRef = useRef(null)
   const [editing, setEditing] = useState(null)
 
-  const flash = (text, type = 'success') => {
-    setToast({ text, type })
+  const dismissToast = useCallback(() => setToast(null), [])
+  const toastId = useRef(0)
+  const flash = (text, type = 'success', title) => {
+    setToast({ text, type, title, id: ++toastId.current })
   }
 
-  async function callAdmin(action = 'list', payload = {}) {
-    setLoading(true)
+  const requestId = useRef(0)
+  async function callAdmin(action = 'list', payload = {}, background = false) {
+    const id = ++requestId.current
+    if (!background) setLoading(true)
     try {
       const res = await fetch('/api/admin/' + action, {
         method: 'POST',
@@ -56,6 +64,7 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       })
       const result = await res.json()
+      if (background && requestId.current !== id) return
       if ((res.status === 401 || res.status === 403) && action !== 'login') {
         setAuthenticated(false)
         setData(null)
@@ -67,10 +76,11 @@ export default function AdminPage() {
           await refreshCatalog()
         }
         setData(result)
+        setSynced(new Date())
       }
       return result
     } finally {
-      setLoading(false)
+      if (!background) setLoading(false)
     }
   }
 
@@ -112,14 +122,52 @@ export default function AdminPage() {
     setToast(null)
   }
 
-  const handleOrderStatus = async (orderId, nextStatus) => {
-    if (!confirm(`Mark order #${orderId.slice(0, 8).toUpperCase()} as ${nextStatus}?`)) return
+  useEffect(() => {
+    if (!authenticated || loading || !['overview', 'inventory', 'orders', 'products'].includes(tab)) return
+    let pending = false
+    async function refresh() {
+      if (pending || document.hidden || editDialogRef.current?.open) return
+      pending = true
+      try {
+        await callAdmin('list', {}, true)
+      } catch {
+        // Retry on the next interval after a network interruption.
+      } finally {
+        pending = false
+      }
+    }
+    const timer = setInterval(refresh, 10000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [authenticated, loading, tab])
+
+  const handleOrderStatus = async (orderId, nextStatus, shipment) => {
+    if (!shipment) {
+      const number = '#' + orderId.slice(0, 8).toUpperCase()
+      const cancel = nextStatus === 'Cancelled'
+      const approved = await ask.current({
+        title: cancel ? 'Cancel order ' + number + '?' : 'Update order ' + number + '?',
+        message: cancel ? 'This will stop fulfilment and return reserved items to inventory.' :
+          'The customer will see “' + nextStatus + '” in My Orders.',
+        action: cancel ? 'Cancel order' : 'Mark as ' + nextStatus.toLowerCase(),
+        dismiss: cancel ? 'Keep order' : 'Go back',
+        danger: cancel,
+      })
+      if (!approved) return false
+    }
     try {
-      await callAdmin('status', { id: orderId, status: nextStatus })
-      flash(`Order updated to ${nextStatus}.`)
+      await callAdmin('status', { id: orderId, status: nextStatus, ...shipment })
+      flash(`#${orderId.slice(0, 8).toUpperCase()} · ${nextStatus}`, 'success', 'Order updated')
     } catch (err) {
+      if (shipment) throw err
       flash(err.message, 'error')
     }
+    return true
   }
 
   const handleStockSave = async (payload) => {
@@ -147,14 +195,34 @@ export default function AdminPage() {
 
   const openEditModal = (p) => {
     const imgs = { ...BLANK_IMAGES }
-    if (Array.isArray(p.gallery)) {
+    if (Array.isArray(p.gallery) && p.gallery.length > 0) {
       for (const g of p.gallery) {
         if (g.slot && g.slot in imgs) imgs[g.slot] = g.url
+        else if (g.slot === 'model4') imgs.model4 = g.url
       }
+    } else if (productImages[p.idx]) {
+      const pi = productImages[p.idx]
+      imgs.model = pi.model?.[0] || ''
+      imgs.model2 = pi.model?.[1] || ''
+      imgs.model3 = pi.model?.[2] || ''
+      if (pi.model?.[3]) imgs.model4 = pi.model[3]
+      imgs.front = pi.front || ''
+      imgs.back = pi.back || ''
     } else if (p.imageUrl) {
       imgs.front = p.imageUrl
     }
-    setEditing({ ...p, images: imgs })
+    const primaryColor = p.color || catalogColors[p.idx] || ''
+    const resolvedColors = Array.isArray(p.colors) && p.colors.length
+      ? p.colors
+      : primaryColor
+        ? [primaryColor]
+        : []
+    setEditing({
+      ...p,
+      ...(primaryColor ? { color: primaryColor } : {}),
+      ...(resolvedColors.length ? { colors: resolvedColors } : {}),
+      images: imgs,
+    })
     editDialogRef.current?.showModal()
   }
 
@@ -202,7 +270,10 @@ export default function AdminPage() {
   }
 
   const handleDeleteProduct = async (p) => {
-    if (!confirm(`Permanently delete "${p.name}" (${p.sku})? This removes its stock and cannot be undone.`)) return
+    if (!await ask.current({
+      title: 'Delete product?', action: 'Delete product', danger: true,
+      message: p.name + ' (' + p.sku + ') and its stock will be permanently deleted.',
+    })) return
     try {
       await callAdmin('product/delete', { idx: p.idx })
       flash(`Deleted "${p.name}".`)
@@ -222,13 +293,19 @@ export default function AdminPage() {
   }
 
   const handleDeleteOutfit = async (o) => {
-    if (!confirm(`Delete outfit "${o.title}"?`)) return
+    if (!await ask.current({
+      title: 'Delete outfit?', action: 'Delete outfit', danger: true,
+      message: 'Remove “' + o.title + '” from your outfits?',
+    })) return
     await callAdmin('outfit/delete', { idx: o.idx })
     flash(`Deleted outfit "${o.title}".`)
   }
 
   const handleRemoveProduct = async (p) => {
-    if (!confirm(`Archive "${p.name}" (${p.sku}) from the storefront?`)) return
+    if (!await ask.current({
+      title: 'Archive product?', action: 'Archive product',
+      message: p.name + ' (' + p.sku + ') will be hidden from the storefront.',
+    })) return
     try {
       await callAdmin('product/remove', { idx: p.idx })
       flash(`Archived "${p.name}".`)
@@ -318,6 +395,7 @@ export default function AdminPage() {
 
   return (
     <div className="ohAdminRoot">
+      <ConfirmDialog ref={ask} />
       <div className="ohAdminShell">
         <aside className={`ohSidebar${mobileNavOpen ? ' open' : ''}`} aria-label="Admin navigation">
           <div className="ohBrandBlock">
@@ -392,14 +470,7 @@ export default function AdminPage() {
           </header>
 
           <main className="ohContent">
-            {toast && (
-              <div className={`ohToast ${toast.type}`} role="status">
-                <span>{toast.text}</span>
-                <button type="button" onClick={() => setToast(null)} aria-label="Dismiss message">
-                  <X size={15} />
-                </button>
-              </div>
-            )}
+            {toast && <Toast key={toast.id} title={toast.title} text={toast.text} type={toast.type} onDismiss={dismissToast} />}
 
             {tab === 'overview' && (
               <>
@@ -459,7 +530,7 @@ export default function AdminPage() {
                         {salesOverview.map((d) => (
                           <div key={d.day} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 90px', alignItems: 'center', gap: 12, fontSize: 12 }}>
                             <span className="ohSku">{d.day}</span>
-                            <div style={{ background: 'var(--paper)', height: 8, borderRadius: 999, overflow: 'hidden' }}>
+                            <div style={{ background: 'var(--paper)', height: 8, overflow: 'hidden' }}>
                               <div
                                 style={{
                                   width: `${Math.max(4, Math.round((d.revenue / maxDailyRev) * 100))}%`,
@@ -629,6 +700,8 @@ export default function AdminPage() {
               <OrderManager
                 orders={orders}
                 onUpdateStatus={handleOrderStatus}
+                synced={synced}
+                onRefresh={() => callAdmin('list').catch(err => flash(err.message, 'error'))}
               />
             )}
 

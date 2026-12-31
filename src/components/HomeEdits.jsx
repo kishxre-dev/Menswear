@@ -1,7 +1,7 @@
 import FitFinder from './FitFinder'
 import { updateWishlist } from '../data/wishlist'
 import { useEffect, useRef, useState } from 'react'
-import { names, prices, mrp, money, link, cardModelHTML, removedProducts, customGalleriesMap, productGallery } from '../data/catalog'
+import { sku, names, prices, mrp, money, link, cardModelHTML, removedProducts, customGalleriesMap, productGallery } from '../data/catalog'
 import office from '../assets/occasions/office-card.webp'
 import weekend from '../assets/occasions/weekend-card.webp'
 import evening from '../assets/occasions/evening-card.webp'
@@ -62,7 +62,7 @@ export function NewIn(props) {
 }
 
 function cardImage(html) {
-  if (html.includes('/products/blue-oxford-shirt-')) return html
+  if (html.includes('/products/blue-oxford-shirt-') || html.includes('/products/black-cargo-joggers-olive-')) return html
   return html.replace(/url\(\/products\/([a-z0-9-]+-(?:front|model-1)\.webp)\)/g, 'url(/products/cards/$1)')
 }
 
@@ -83,11 +83,18 @@ function ProductPhoto({ i, visible }) {
     if (!visible) return
     let active = true
     const images = Array.from(photo.current.querySelectorAll('.photo'), element => {
-      const url = getComputedStyle(element).backgroundImage.match(/^url\("(.*)"\)$/)
-      if (!url) return
+      const match = getComputedStyle(element).backgroundImage.match(/^url\("(.*)"\)$/)
+      if (!match) return
       const image = new Image()
-      image.src = url[1]
-      return image.decode()
+      image.src = match[1]
+      return image.decode().catch(() => {
+        if (!match[1].includes('/products/cards/')) return
+        const fallback = match[1].replace('/products/cards/', '/products/')
+        element.style.backgroundImage = `url("${fallback}")`
+        const retry = new Image()
+        retry.src = fallback
+        return retry.decode()
+      })
     })
     Promise.allSettled(images).then(() => {
       if (active) setReady(true)
@@ -102,7 +109,7 @@ function ProductPhoto({ i, visible }) {
   )
 }
 
-export function ProductRow({heading, sectionId, member, saved, onSaved, products, fresh, carousel = false, ranked = []}) {
+export function ProductRow({stock, heading, sectionId, member, saved, onSaved, products, fresh, carousel = false, ranked = []}) {
   const grid = useRef(null)
   const [visible,setVisible] = useState(false)
   useEffect(() => {
@@ -123,18 +130,21 @@ export function ProductRow({heading, sectionId, member, saved, onSaved, products
         {carousel ? <RailControls section={grid} /> : <a href="?page=shop">Shop all</a>}
       </div>
       <div className="merchGrid">
-        {products.map(i => (
-          <article className="dropCard" key={i}>
+        {products.map(i => {
+          const soldOut = stock && !stock.some(row => row.sku === sku(i) && row.qty > 0)
+          return (
+          <article className="dropCard" data-sold-out={soldOut} key={i}>
             <a href={link(i)}>
               <ProductPhoto i={i} visible={visible} />
-              {!heading && <small>{fresh ? "New" : ranked.includes(i) ? "#" + (ranked.indexOf(i) + 1) : "Pick"}</small>}
+              {soldOut ? <small className="soldBadge">Sold out</small> : !heading && <small>{fresh ? "New" : ranked.includes(i) ? "#" + (ranked.indexOf(i) + 1) : "Pick"}</small>}
               <strong>{names[i]}</strong>
               <div className="merchPrice">{money(prices[i])} {mrp[i] > prices[i] && <s>{money(mrp[i])}</s>}</div>
             </a>
-            <SaveProduct {...{member,saved,onSaved,i}} />
-            <button className="bestBuy" aria-label={'Quick add '+names[i]} onClick={() => window.pick(i)}><span aria-hidden="true">+</span></button>
+            {!soldOut && <SaveProduct {...{member,saved,onSaved,i}} />}
+            {!soldOut && <button className="bestBuy" aria-label={'Quick add '+names[i]} onClick={() => window.pick(i)}><span aria-hidden="true">+</span></button>}
           </article>
-        ))}
+          )
+        })}
       </div>
     </section>
   )
@@ -148,7 +158,7 @@ export function SaveProduct({member,saved,onSaved,i}) {
     try {
       onSaved(await updateWishlist(member, i, !saved.includes(i)))
     } catch (error) {
-      alert(error.message)
+      window.storeDialog.wishlistError(error)
     } finally {
       setPending(false)
     }

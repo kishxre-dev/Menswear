@@ -22,7 +22,7 @@ body .store.catalogue .items article>a :is(b,strong),body #finder .findGrid a b,
 body main.store.pdp{padding:0;width:100%;max-width:none}
 .pdp .path,.pdp .detail{margin:0 3.15%;max-width:none}
 body .store.pdp .path{font-size:12px;text-transform:none;padding:18px 0 36px;margin-bottom:0}
-body .store.pdp .detail{display:grid;grid-template-columns:2fr 1fr;gap:4vw;align-items:start;margin-bottom:24px}
+body .store.pdp .detail{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4vw;align-items:start;margin-bottom:24px}
 body .store.pdp .detail>div:first-child{display:block;min-width:0}
 .photoGrid,.spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .photoGrid button{display:grid;align-items:center;aspect-ratio:4/5;overflow:hidden;background:#efeeec;cursor:pointer;padding:0}
@@ -30,25 +30,23 @@ body .store.pdp .detail>div:first-child{display:block;min-width:0}
 .pdp :is(.photoGrid,.spread,.styles) .photo{width:100%;aspect-ratio:4/5;mix-blend-mode:normal}
 .pdp :is(.photoGrid,.spread,.styles) :is(.flat,.streetwear){aspect-ratio:1}
 .photoGrid button[aria-pressed=true] .photo{transform:scale(1.6)}
-.pdp .info{min-width:0;position:sticky;top:84px;font-size:14px}
+.pdp .info{min-width:0;max-width:100%;position:sticky;top:84px;font-size:14px;overflow-wrap:anywhere;word-break:break-word}
 .pdp .nameLine{display:flex;justify-content:space-between;align-items:start}
 .nameLine .bestSave{position:static;flex:none}
 body .store.pdp .info h1.title,body .store.pdp .spread h2{font:400 clamp(32px,2.8vw,58px)/1.08 Impact,sans-serif!important;letter-spacing:.01em;text-transform:uppercase;margin:6px 0 12px}
 .pdp .info .sku,.pdp .spread small{font-size:10px;text-transform:uppercase;letter-spacing:.18em}
 .pdp .info .amount{font-size:22px;margin:0}
-.pdp .info p,.pdp .info .line,.pdp .info details{font-size:14px;line-height:1.55;margin:12px 0;padding:0;border:none}
+.pdp .info p,.pdp .info .line,.pdp .info details{font-size:14px;line-height:1.55;margin:12px 0;padding:0;border:none;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .pdp .shade {margin:16px 0 0;color:#555}
 .productColours {display:flex;flex-wrap:wrap;margin-left:-7px}
-.productColours a {display:grid;place-items:center;width:36px;height:44px}
+.productColours :is(a, button) {display:grid;place-items:center;width:36px;height:44px;background:none;border:0;padding:0;cursor:pointer}
 .productColours span {
   width:18px;
   height:18px;
   border-radius:50%;
   box-shadow:inset 0 0 0 1px #0002;
 }
-.productColours a[aria-current] span,
-.productColours a:focus-visible span,
-.productColours a[href]:hover span {outline:1px solid #111;outline-offset:2px}
+.productColours :is(a[aria-current], button[aria-pressed="true"], a:focus-visible, button:focus-visible, a[href]:hover, button:hover) span {outline:1px solid #111;outline-offset:2px}
 
 .pdp .info .line{margin:10px 0 0}
 .pdp .line button{text-decoration:underline;text-underline-offset:3px}

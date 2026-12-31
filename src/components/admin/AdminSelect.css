@@ -1,0 +1,31 @@
+.adminSelect { display:block; min-width:0; max-width:100%; }
+.ohFormField .adminSelect { width:100%; }
+.adminSelect button.adminTrigger {
+  display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%;
+  min-height:40px; padding:9px 12px; margin:0; font:inherit; font-size:13px;
+  background:white; color:#151515; border:1px solid var(--rule-strong,#ccc);
+  border-radius: 0; cursor:pointer; text-align:left;
+}
+.adminTrigger span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.adminSelect svg { flex:none; }
+.adminSelect .adminTrigger:is(:hover,:focus-visible,[aria-expanded=true]) { border-color:#151515; }
+.adminTrigger[aria-expanded=true] svg { transform:rotate(180deg); }
+.adminSelect .adminTrigger[aria-invalid=true],.adminSelect small { color:#b91c1c; border-color:#b91c1c; }
+.adminOptions {
+  position:fixed; inset:auto; margin:0; padding:5px; box-sizing:border-box;
+  overflow:auto; overscroll-behavior:contain; border:1px solid #ddd; border-radius: 0;
+  background:white; color:#151515; box-shadow:0 8px 24px #0002; text-align:left;
+  font-family:inherit; font-size:13px; line-height:1.4;
+}
+.adminOptions [role=option] {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  min-height:38px; padding:9px 10px; border-radius: 0; cursor:pointer; overflow-wrap:anywhere;
+}
+.adminOptions [aria-selected=true] { background:#f2f2f2; font-weight:600; }
+.adminOptions [data-active=true],.adminOptions [role=option]:hover { background:#eaeaea; }
+@media(pointer:coarse) { .adminOptions [role=option] { min-height:44px; } }
+@media(prefers-reduced-motion:no-preference) {
+  .adminTrigger svg { transition:transform .18s; }
+  .adminOptions:popover-open { animation:adminOptionsIn .15s ease-out; }
+}
+@keyframes adminOptionsIn { from { opacity:0; transform:translateY(-3px); } }

@@ -1,17 +1,13 @@
+import AdminSelect from './AdminSelect'
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, Edit3, Plus, RotateCcw, Search, Star, Trash2 } from 'lucide-react'
-import { flatHTML, money } from '../../data/catalog'
+import AdminThumb from './AdminThumb'
+import { money } from '../../data/catalog'
 import { CATEGORIES } from './ProductForm'
 import InstagramPostModal from './InstagramPostModal'
 
 const PAGE_SIZE = 10
 
-function productThumbHTML(p) {
-  if (p.imageUrl) {
-    return `<div class="photo flat" style="background:url('${p.imageUrl}') center/cover no-repeat #f6f6f5"></div>`
-  }
-  return flatHTML(p.idx)
-}
 
 export default function ProductManager({
   products,
@@ -82,9 +78,9 @@ export default function ProductManager({
             placeholder="Search name, SKU, brand, or tone"
           />
         </div>
-        <select
+        <AdminSelect
           className="ohSelect"
-          value={category}
+          aria-label="Product category" value={category}
           onChange={(e) => {
             setCategory(e.target.value)
             setPage(1)
@@ -94,10 +90,10 @@ export default function ProductManager({
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
-        </select>
-        <select
+        </AdminSelect>
+        <AdminSelect
           className="ohSelect"
-          value={statusFilter}
+          aria-label="Product status" value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value)
             setPage(1)
@@ -107,14 +103,14 @@ export default function ProductManager({
           <option value="published">Published</option>
           <option value="draft">Draft</option>
           <option value="archived">Archived</option>
-        </select>
-        <select className="ohSelect" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+        </AdminSelect>
+        <AdminSelect className="ohSelect" aria-label="Sort products" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
           <option value="newest">Sort: Newest</option>
           <option value="name">Sort: Name A–Z</option>
           <option value="price-asc">Sort: Price Low–High</option>
           <option value="price-desc">Sort: Price High–Low</option>
           <option value="stock-asc">Sort: Stock Low–High</option>
-        </select>
+        </AdminSelect>
         <button
           type="button"
           className={`ohBtn sm${featuredOnly ? ' primary' : ''}`}
@@ -148,7 +144,7 @@ export default function ProductManager({
                 <tr key={p.sku}>
                   <td>
                     <div className="ohThumbCell">
-                      <div className="ohThumb" dangerouslySetInnerHTML={{ __html: productThumbHTML(p) }} />
+                      <AdminThumb className="ohThumb" index={p.idx} imageUrl={p.imageUrl} />
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <strong>{p.name}</strong>

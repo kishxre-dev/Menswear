@@ -13,6 +13,23 @@ header.minimalNav .navStart button svg{width:22px;height:22px;stroke-width:1.6}
 dialog#menuSheet{inset:0;margin:0 auto 0 0;box-sizing:border-box;width:min(410px,90vw);max-width:none;height:100dvh;max-height:none;padding:0 22px;background:#fff;color:#111;border:0;border-radius:0;overflow:auto;overscroll-behavior:contain}
 dialog#menuSheet::backdrop{background:#0006}
 dialog#menuSheet[open]{display:flex;flex-direction:column;animation:minimalMenuIn .26s cubic-bezier(.22,.7,.25,1)}
+@supports (transition-behavior:allow-discrete){
+  dialog#menuSheet{
+    display:none;
+    transform:translateX(-100%);
+    transition:transform .26s ease-in-out,display .26s allow-discrete,overlay .26s allow-discrete;
+  }
+  dialog#menuSheet[open]{animation:none;transform:none}
+  dialog#menuSheet::backdrop{
+    opacity:0;
+    transition:opacity .26s ease,display .26s allow-discrete,overlay .26s allow-discrete;
+  }
+  dialog#menuSheet[open]::backdrop{opacity:1}
+  @starting-style{
+    dialog#menuSheet[open]{transform:translateX(-100%)}
+    dialog#menuSheet[open]::backdrop{opacity:0}
+  }
+}
 @keyframes minimalMenuIn{from{transform:translateX(-100%)}to{transform:none}}
 #menuSheet>*{flex:none}
 #menuSheet svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
@@ -21,14 +38,18 @@ dialog#menuSheet[open]{display:flex;flex-direction:column;animation:minimalMenuI
 #menuSheet .drawerBar a{font-size:22px;font-weight:800;letter-spacing:-.055em}
 #menuSheet .drawerBar button{display:grid;place-items:center;width:44px;height:44px;margin-right:-12px}
 #menuSheet .drawerSearch{display:flex;align-items:center;gap:12px;background:#f4f4f4;color:#585858;padding:0 14px;height:46px;font-size:14px;margin-bottom:14px}
-#menuSheet .drawerShop>a,#menuSheet summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;font:700 22px/1.1 var(--display);text-transform:uppercase;cursor:pointer;list-style:none}
+#menuSheet .drawerShop>a,#menuSheet .drawerGroup>button{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:52px;font:500 16px/1.35 var(--store-type)!important;padding:0;height:52px;text-transform:uppercase;cursor:pointer;list-style:none}
 #menuSheet .drawerShop>*{border-bottom:1px solid #e6e6e6}
-#menuSheet summary::-webkit-details-marker{display:none}
 #menuSheet .drawerShop>a:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg);margin-right:6px}
-#menuSheet summary:after{content:'+';font:22px Arial;width:18px;text-align:center}
-#menuSheet details[open] summary:after{content:'−'}
-#menuSheet details div,#menuSheet .drawerAccount{display:grid;grid-template-columns:1fr 1fr;padding-bottom:12px}
-#menuSheet details a,#menuSheet .drawerAccount a{display:flex;align-items:center;gap:9px;font-size:14px;min-height:44px}
+#menuSheet .drawerGroup>button:after{content:'+';font:20px Arial;width:18px;text-align:center;transition:transform .25s ease}
+#menuSheet .drawerGroup>button[aria-expanded=true]:after{transform:rotate(45deg)}
+#menuSheet .drawerPanel{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s ease,opacity .2s ease}
+#menuSheet .drawerPanel:not([inert]){grid-template-rows:1fr;opacity:1}
+#menuSheet .drawerPanel>div{min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr}
+#menuSheet .drawerPanel>div:after{content:'';height:10px;grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){#menuSheet .drawerPanel,#menuSheet .drawerGroup>button:after{transition:none}}
+#menuSheet .drawerAccount{display:grid;grid-template-columns:1fr 1fr;padding-bottom:12px}
+#menuSheet .drawerPanel a,#menuSheet .drawerAccount a{display:flex;align-items:center;gap:9px;font-size:14px;min-height:44px}
 #menuSheet .drawerSale{color:#bc1825}
 #menuSheet .drawerAccount{padding-block:16px}
 #menuSheet .drawerFoot{margin-top:auto;border-top:1px solid #ddd;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:13px}
@@ -45,7 +66,7 @@ dialog#menuSheet[open]{display:flex;flex-direction:column;animation:minimalMenuI
  .minimalNav sup{min-width:15px;height:15px;font-size:10px;right:-4px}
 
 }
-@media(prefers-reduced-motion:reduce){dialog#menuSheet[open]{animation:none}}
+@media(prefers-reduced-motion:reduce){dialog#menuSheet[open]{animation:none}dialog#menuSheet,dialog#menuSheet::backdrop{transition:none}}
 
 
 

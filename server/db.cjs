@@ -88,6 +88,7 @@ async function initSchema() {
       link_id TEXT,
       url TEXT
     );
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipment JSONB;
     CREATE INDEX IF NOT EXISTS idx_orders_token ON orders(token);
     CREATE INDEX IF NOT EXISTS idx_orders_seq ON orders(seq DESC);
 

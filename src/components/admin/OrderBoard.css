@@ -1,0 +1,112 @@
+.orderBoard { scroll-margin-top:76px; background:white; border:1px solid var(--rule); border-radius: 0; color:#151515; font-size:14px; }
+.boardToolbar,.boardSync,.boardFilters,.boardDetailActions,.boardSearch,.boardToolbar button {
+  display:flex; align-items:center; gap:10px;
+}
+.boardToolbar,.boardSync,.boardFilters { padding:18px 20px; border-bottom:1px solid #ddd; flex-wrap:wrap; }
+.boardSearch,.boardToolbar > button,.boardFilters button {
+  padding:0 12px; min-height:40px; border-radius: 0; border:1px solid #ccc; background:#fff;
+  font:inherit; color:inherit; justify-content:center;
+}
+.boardToolbar { scroll-margin-top:76px; }
+.boardSearch { flex:1; min-width:0; }
+.boardSearch input { background:transparent; border:0; min-width:0; width:100%; font:inherit; padding:0; }
+.boardSearch:focus-within { outline:1px solid #111; }
+.boardToolbar .adminSelect { cursor:pointer; }
+.boardFilters button[aria-pressed=true] {
+  background:#151515; color:#fff; border-color:#151515;
+}
+.boardSync { padding-block:8px; font-size:13px; }
+.boardSync span { margin-left:auto; }
+.boardSync button { padding:7px; }
+.orderList { margin:0 20px; font-size:13px; }
+.orderHead,.orderRow {
+  display:grid; grid-template-columns:1fr 1.1fr 1.65fr .8fr 1.1fr 220px;
+  align-items:center; gap:14px; padding:15px; border-bottom:1px solid #e7e7e7;
+}
+.orderHead { color:#666; font-size:12px; font-weight:600; }
+.orderHead span:last-child { text-align:right; }
+.orderRow { background:white; }
+.orderRow:hover { background:#fcfcfc; }
+.orderRow div { min-width:0; }
+.orderRow strong,.orderRow small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.orderRow small { color:#666; font-size:12px; margin-top:5px; }
+.orderPreview { display:grid; grid-template-columns:minmax(0,1fr); container-type:inline-size; }
+.packingSummary { display:flex; align-items:center; gap:12px; }
+.packingStack { display:flex; align-items:center; margin-right:12px; position:relative; }
+.packingStack .boardPhoto {
+  flex:none; width:clamp(36px,22cqi,58px); height:clamp(40px,23cqi,60px);
+  object-fit:cover; border:2px solid white; border-radius:0; box-shadow:0 2px 8px #0002;
+}
+.packingStack .boardPhoto + .boardPhoto { margin-left:clamp(-29px,-11cqi,-18px); }
+.packingStack b {
+  position:absolute; right:-12px; padding:0 4px; min-width:26px; height:26px;
+  display:grid; place-items:center; background:#111; border:1px solid white; border-radius: 0;
+  color:white; font-size:11px;
+}
+.packingItem + .packingItem { border-top:1px solid #eee; padding-top:10px; }
+.packingItem { min-width:0; text-align:left; }
+.packingItem .boardPhoto { width:42px; object-fit:cover; }
+.orderBoard .packingItem :is(strong,small) { display:block; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+.packingItem small { color:#666; margin-top:2px; font-size:12px; }
+.packingItem b { color:#111; }
+
+.packingItem,.orderActions,.orderPager,.boardDetailActions { display:flex; align-items:center; gap:8px; }
+.orderActions { justify-content:flex-end; }
+.orderPager,.ordersEmpty { text-align:center; justify-content:center; padding:20px; gap:16px; font-size:13px; }
+.boardDetailActions { margin-top:18px; flex-wrap:wrap; }
+.boardPhoto { flex:0 0 42px; height:50px; overflow:hidden; background:#eee; border-radius: 0; }
+.boardPhoto .photo { width:100%; height:100%; object-fit:cover; }
+.orderInfo { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; overflow-wrap:anywhere; }
+@media(max-width:1250px) {
+  .orderList { margin:0 12px; }
+  .orderHead { display:none; }
+  .orderRow { grid-template-columns:1fr 1fr; gap:14px; margin:12px 0; border:1px solid #ddd; border-radius: 0; }
+  .orderRow>div:nth-child(even) { text-align:right; }
+  .orderRow>div:nth-child(5) { grid-area:1/2; text-align:right; }
+  .orderRow>div:nth-child(2) { grid-area:2/1; text-align:left; }
+   .orderRow>div:nth-child(4) { grid-area:2/2; }
+  .orderPreview,.orderActions { grid-column:1/-1; }
+  .orderPreview { padding-block:10px; border-block:1px solid #eee; }
+  .orderActions button { flex:1; }
+}
+@media(max-width:760px) {
+  .orderInfo { grid-template-columns:1fr; }
+  .boardToolbar { padding:12px; gap:8px; }
+  .boardSearch { order:3; flex:1 1 100%; }
+  .boardToolbar .adminSelect { order:4; flex:1; }
+  .boardToolbar button[aria-label="Payment filters"] { order:5; }
+  .boardSync { padding-inline:12px; font-size:11px; gap:4px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .orderRow,.orderRow .ohBadge { animation:orderEnter .2s ease-out; }
+}
+@keyframes orderEnter { from { opacity:0; transform:translateY(4px); } }
+
+.orderDialog .ohModalHead { position:sticky; top:-26px; z-index:2; background:white; padding-top:16px; margin-top:-16px; }
+.orderDialog .ohModalHead button { padding:0; width:34px; }
+.orderDialog .orderInfo { gap:0; border:1px solid var(--rule); line-height:1.55; }
+.orderDialog .orderInfo > div { padding:14px 16px; min-width:0; }
+.orderDialog .orderInfo > div + div { border-left:1px solid var(--rule); }
+.orderDialog .ohSku { text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+.orderDialog .orderLines { table-layout:fixed; min-width:0; }
+.orderDialog .orderLines :is(th,td):last-child {
+  width:29%; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+.orderDialog .orderLines td:first-child { overflow-wrap:anywhere; }
+.orderDialog .orderLines tbody tr:last-child { font-size:15px; background:#f7f7f7; }
+.orderDialog .packingItem { gap:12px; }
+.orderDialog .boardPhoto { width:62px; flex-basis:62px; height:62px; }
+.orderDialog .boardDetailActions:empty { display:none; }
+.orderDialog .boardDetailActions .danger { margin-left:auto; }
+@media(max-width:760px) {
+  .orderDialog .orderInfo > div + div { border-left:0; border-top:1px solid var(--rule); }
+  .orderDialog .boardDetailActions:not(:empty) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .orderDialog .boardDetailActions .ohBtn { width:100%; padding:8px 4px; white-space:normal; font-size:12px; min-height:42px; }
+  .orderDialog .orderLines :is(th,td) { padding:10px 5px; }
+  .orderDialog .packingItem { gap:7px; }
+  .orderDialog .boardPhoto { width:44px; flex-basis:44px; height:44px; }
+}
+@media(max-width:640px) {
+  .orderDialog .ohModalHead { top:-16px; }
+}
+

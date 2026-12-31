@@ -6,7 +6,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } = require('node:crypto')
 const catalog = require('./catalog.cjs')
-const { variantCode } = require('../src/data/variantCode.mjs')
+const { courierLink } = require('../src/data/couriers.mjs')
+const { skuWithColour, variantCode } = require('../src/data/variantCode.mjs')
 const { pool, DATABASE_URL, withTransaction, initSchema } = require('./db.cjs')
 const { httpError, rateLimit, createAuthMiddleware } = require('./middleware/auth.cjs')
 const { createCatalogService } = require('./services/catalogService.cjs')
@@ -93,6 +94,7 @@ function buildAdminSnapshot(orders, stock, { customers = [], bestSellers = [], s
       description: catalog.descriptions[i],
       color: customColorMap.get(i) || '',
       colors: Array.isArray(meta.colors) && meta.colors.length ? meta.colors : customColorMap.get(i) ? [customColorMap.get(i)] : [],
+      colorSkus: meta.colorSkus || {},
       colorGalleries: meta.colorGalleries || {},
       sizes: catalog.sizes(i),
       sizeStock,
@@ -145,6 +147,7 @@ function rowToOrder(row) {
   if (!row) return null
   const order = {
     lines: row.lines,
+    shipment: row.shipment,
     total: row.total,
     savings: row.savings,
     id: row.id,
@@ -158,12 +161,12 @@ function rowToOrder(row) {
   return order
 }
 
-async function save(order) {
-  await pool.query(
+async function save(order, previous = 'Awaiting payment') {
+  const result = await pool.query(
     `UPDATE orders
      SET customer = $2::jsonb, lines = $3::jsonb, total = $4, savings = $5,
-         date = $6, payment = $7, status = $8, link_id = $9, url = $10
-     WHERE id = $1`,
+         date = $6, payment = $7, status = $8, link_id = $9, url = $10, shipment = $12::jsonb
+     WHERE id = $1 AND status = $11`,
     [
       order.id,
       JSON.stringify(order.customer),
@@ -175,8 +178,11 @@ async function save(order) {
       order.status,
       order.linkId || null,
       order.url || null,
+      previous,
+      order.shipment || null,
     ]
   )
+  if (!result.rowCount) throw Error('Order changed. Refresh the order before updating.')
 }
 
 async function gateway(apiPath, body) {
@@ -193,19 +199,58 @@ async function gateway(apiPath, body) {
   return response.json()
 }
 
+function quoteCart(lines) {
+  const quote = catalog.quote(lines)
+  quote.lines.forEach((line, index) => {
+    const color = lines[index].color
+    if (!color) return
+    const meta = customMetaMap.get(line.i)
+    if (!meta?.colors?.includes(color) && !Object.hasOwn(meta?.colorGalleries || {}, color)) {
+      throw Error('Invalid product colour')
+    }
+    line.color = color
+    line.name += ' · ' + color
+  })
+  return quote
+}
+
+async function adjustStock(client, line, delta) {
+  const sku = catalog.sku(line.i) || line.sku
+  const result = await client.query(
+    'UPDATE stock SET qty = qty + $3 WHERE sku = $1 AND size = $2 AND qty + $3 >= 0 RETURNING qty',
+    [sku, line.size, delta]
+  )
+  if (!result.rowCount) throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
+  const { rows } = await client.query(
+    'SELECT color FROM variant_stock WHERE sku = $1 AND size = $2 FOR UPDATE',
+    [sku, line.size]
+  )
+  if (!rows.length) return
+  if (rows.length === 1) {
+    await client.query('UPDATE variant_stock SET qty = $3 WHERE sku = $1 AND size = $2',
+      [sku, line.size, result.rows[0].qty])
+    return
+  }
+  const color = line.color || customColorMap.get(line.i) || catalog.tones[line.i]
+  const updated = await client.query(
+    'UPDATE variant_stock SET qty = qty + $4 WHERE sku = $1 AND size = $2 AND color = $3 AND qty + $4 >= 0',
+    [sku, line.size, color, delta]
+  )
+  if (!updated.rowCount) throw Error(line.name + ' / ' + color + ' is unavailable')
+}
+
 async function cancel(order) {
   if (order.status === 'Cancelled') return
   await withTransaction(async (client) => {
-    for (const x of order.lines) {
-      await client.query('UPDATE stock SET qty = qty + 1 WHERE sku = $1 AND size = $2', [catalogSvc.variants.get(x.i)?.sku || x.sku, x.size])
-    }
-    order.status = 'Cancelled'
-    await client.query('UPDATE orders SET status = $2, url = $3 WHERE id = $1', [
-      order.id,
-      order.status,
-      order.url || null,
-    ])
+    const result = await client.query(
+      "UPDATE orders SET status = 'Cancelled', url = NULL WHERE id = $1 AND status = $2",
+      [order.id, order.status]
+    )
+    if (!result.rowCount) throw Error('Order changed. Refresh before cancelling.')
+    for (const line of order.lines) await adjustStock(client, line, 1)
   })
+  order.status = 'Cancelled'
+  delete order.url
 }
 
 async function sync(order) {
@@ -241,7 +286,7 @@ async function api(apiPath, data, req, res) {
     return members.handle(apiPath, data, req, res)
   }
   const uid = (await members.identify(req)).uid
-  if (apiPath === '/api/quote') return catalog.quote(data.lines)
+  if (apiPath === '/api/quote') return quoteCart(data.lines)
   if (apiPath === '/api/stock') {
     const { rows } = await pool.query('SELECT sku, size, qty FROM stock ORDER BY sku, size')
     return { online: upiReady, stock: rows }
@@ -288,6 +333,12 @@ async function api(apiPath, data, req, res) {
       if (!Number.isInteger(data.qty) || data.qty < 0 || data.qty > 99999) throw Error('Invalid stock count')
       if (data.color) {
         await withTransaction(async (client) => {
+          await client.query('SELECT qty FROM stock WHERE sku = $1 AND size = $2 FOR UPDATE', [data.sku, data.size])
+          const variant = await client.query(
+            'SELECT qty FROM variant_stock WHERE sku = $1 AND color = $2 AND size = $3',
+            [data.sku, data.color, data.size]
+          )
+          if (variant.rows.length && variant.rows[0].qty !== data.old) throw Error('Stock changed. Refresh first.')
           await client.query(
             `INSERT INTO variant_stock (sku, color, size, qty) VALUES ($1, $2, $3, $4)
              ON CONFLICT (sku, color, size) DO UPDATE SET qty = EXCLUDED.qty`,
@@ -304,11 +355,18 @@ async function api(apiPath, data, req, res) {
           ])
         })
       } else {
-        const upd = await pool.query(
-          'UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3 AND qty = $4',
-          [data.qty, data.sku, data.size, data.old]
-        )
-        if (!upd.rowCount) throw Error('Stock changed. Refresh first.')
+        await withTransaction(async client => {
+          const upd = await client.query(
+            'UPDATE stock SET qty = $1 WHERE sku = $2 AND size = $3 AND qty = $4',
+            [data.qty, data.sku, data.size, data.old]
+          )
+          if (!upd.rowCount) throw Error('Stock changed. Refresh first.')
+          const variants = await client.query(
+            'UPDATE variant_stock SET qty = $1 WHERE sku = $2 AND size = $3',
+            [data.qty, data.sku, data.size]
+          )
+          if (variants.rowCount > 1) throw Error('Update quantities by colour for this size.')
+        })
       }
       audit('admin', 'stock.update', data.sku)
     }
@@ -319,7 +377,7 @@ async function api(apiPath, data, req, res) {
       const allowed = {
         Pending: ['Confirmed', 'Processing', 'Shipped', 'Cancelled'],
         Confirmed: ['Processing', 'Packed', 'Shipped', 'Cancelled'],
-        Processing: ['Shipped', 'Delivered', 'Cancelled'],
+        Processing: ['Packed', 'Shipped', 'Delivered', 'Cancelled'],
         Packed: ['Shipped', 'Delivered', 'Cancelled'],
         Shipped: ['Delivered'],
       }
@@ -328,9 +386,22 @@ async function api(apiPath, data, req, res) {
         if (order.payment === 'Paid') throw Error('Refund the payment through Razorpay before cancelling')
         await cancel(order)
       } else {
+        if (data.status === 'Shipped') {
+          const courier = String(data.courier || '').trim()
+          const trackingId = String(data.trackingId || '').trim()
+          const trackingUrl = courierLink(courier, trackingId) || String(data.trackingUrl || '').trim()
+          if (!courier || courier.length > 80 || !trackingId || trackingId.length > 100) {
+            throw Error('Enter the courier name and tracking ID.')
+          }
+          if (trackingUrl && (trackingUrl.length > 1000 || !URL.canParse(trackingUrl) ||
+              new URL(trackingUrl).protocol !== 'https:')) {
+            throw Error('Enter an HTTPS tracking link.')
+          }
+          order.shipment = { courier, trackingId, trackingUrl, shippedAt: new Date().toISOString() }
+        }
         order.status = data.status
         if (data.status === 'Delivered' && order.payment === 'COD') order.payment = 'Collected'
-        await save(order)
+        await save(order, rows[0].status)
       }
       audit('admin', 'order.status', order.id)
     }
@@ -374,16 +445,16 @@ async function api(apiPath, data, req, res) {
       if (!tone) throw Error('Enter a colour tone')
       if (!description) throw Error('Enter a product description')
 
-      const nextIdx = Math.max(catalog.names.length, builtIn.count)
+      let nextIdx = Math.max(catalog.names.length, builtIn.count)
       const baseIndex = data.baseIndex === '' || data.baseIndex == null ? null : Number(data.baseIndex)
-      let newSku = catalog.sku(nextIdx)
+      let newSku = skuWithColour(nextIdx, tone || color)
       if (baseIndex !== null) {
         if (!Number.isInteger(baseIndex) || !catalog.names[baseIndex] || catalogSvc.variants.has(baseIndex) ||
             getRemovedSet().has(baseIndex) || catalog.types[baseIndex] !== type) {
           throw Error('Select a base product in the same category')
         }
         const used = new Set([...catalogSvc.variants.values()].map(v => v.sku))
-        newSku = variantCode(baseIndex, color, used)
+        newSku = variantCode(baseIndex, tone || color, used)
         if (!newSku) throw Error('Select a primary colour')
         if (catalog.names.some(n => n && n.toLowerCase() === name.toLowerCase())) {
           throw Error('Include the colour in a unique product name')
@@ -433,6 +504,27 @@ async function api(apiPath, data, req, res) {
       }
       const sizeStock = data.sizeStock && typeof data.sizeStock === 'object' ? data.sizeStock : {}
       await withTransaction(async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock(7042001)')
+        const maxRow = await client.query(`
+          SELECT GREATEST(
+            COALESCE((SELECT MAX(idx) FROM custom_products), -1),
+            COALESCE((SELECT MAX(idx) FROM catalog_slots), -1),
+            $1::int - 1
+          ) + 1 AS next_idx
+        `, [Math.max(catalog.names.length, builtIn.count)])
+        nextIdx = Number(maxRow.rows[0].next_idx)
+        if (baseIndex === null) newSku = skuWithColour(nextIdx, tone || color)
+        const skuBaseIdx = baseIndex !== null ? baseIndex : nextIdx
+        const localUsed = new Set([...catalogSvc.variants.values()].map(v => v.sku))
+        localUsed.add(newSku)
+        const colorSkus = {}
+        colors.forEach((col, cIdx) => {
+          if (cIdx === 0) { colorSkus[col] = newSku; return }
+          const code = variantCode(skuBaseIdx, col, localUsed)
+          colorSkus[col] = code
+          if (code) localUsed.add(code)
+        })
+        record.colorSkus = colorSkus
         await client.query('INSERT INTO custom_products (idx, sku, data) VALUES ($1, $2, $3::jsonb)', [
           nextIdx,
           newSku,
@@ -711,6 +803,7 @@ async function api(apiPath, data, req, res) {
   }
 
   if (apiPath === '/api/checkout') {
+    if (!uid) throw httpError('Sign in to place your order.', 401)
     rateLimit(checkoutAttempts, 'ip:' + req.socket.remoteAddress, 10, 300000)
     if (uid) rateLimit(checkoutAttempts, 'member:' + uid, 10, 300000)
   }
@@ -746,7 +839,7 @@ async function api(apiPath, data, req, res) {
       date: current.date,
       customer: current.customer,
       total: current.total,
-      lines: current.lines.map((line) => [line.i, line.size]),
+      lines: current.lines.map(line => line.color ? [line.i, line.size, line.color] : [line.i, line.size]),
     }
   }
 
@@ -778,7 +871,7 @@ async function api(apiPath, data, req, res) {
   if (pay && !online) throw Error('Choose cash on delivery')
 
   const order = {
-    ...catalog.quote(data.lines),
+    ...quoteCart(data.lines),
     id: data.id,
     customer,
     date: new Date().toISOString(),
@@ -788,13 +881,7 @@ async function api(apiPath, data, req, res) {
   if (data.expected !== order.total) throw Error('Prices changed. Refresh your bag.')
 
   await withTransaction(async (client) => {
-    for (const line of order.lines) {
-      const upd = await client.query(
-        'UPDATE stock SET qty = qty - 1 WHERE sku = $1 AND size = $2 AND qty > 0',
-        [line.sku, line.size]
-      )
-      if (!upd.rowCount) throw Error(line.name + ' / ' + line.size + ' has insufficient stock')
-    }
+    for (const line of order.lines) await adjustStock(client, line, -1)
     await client.query(
       `INSERT INTO orders (id, token, customer, lines, total, savings, date, payment, status)
        VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9)`,
@@ -1067,8 +1154,15 @@ async function seedProduct(key, details) {
   const product = { ...details, gallery, imageUrl: gallery[4].url }
   // Seed once so admin edits and deletions survive restarts.
   await withTransaction(async client => {
-    const slots = await client.query('SELECT MAX(idx) AS highest FROM catalog_slots')
-    const idx = Math.max(catalog.names.length, slots.rows[0].highest + 1)
+    await client.query('SELECT pg_advisory_xact_lock(7042001)')
+    const slots = await client.query(`
+      SELECT GREATEST(
+        COALESCE((SELECT MAX(idx) FROM custom_products), -1),
+        COALESCE((SELECT MAX(idx) FROM catalog_slots), -1),
+        $1::int - 1
+      ) + 1 AS next_idx
+    `, [Math.max(catalog.names.length, builtIn.count)])
+    const idx = Number(slots.rows[0].next_idx)
     const result = await client.query(
       'INSERT INTO catalog_slots (product_key, idx) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [key, idx]
@@ -1076,8 +1170,8 @@ async function seedProduct(key, details) {
     if (!result.rowCount) return
     await client.query('INSERT INTO custom_products (idx, sku, data) VALUES ($1, $2, $3::jsonb)',
       [idx, Number.isInteger(details.baseIndex)
-        ? variantCode(details.baseIndex, details.color, new Set([...catalogSvc.variants.values()].map(v => v.sku)))
-        : catalog.sku(idx), JSON.stringify(product)])
+        ? variantCode(details.baseIndex, details.tone || details.color, new Set([...catalogSvc.variants.values()].map(v => v.sku)))
+        : skuWithColour(idx, details.tone || details.color), JSON.stringify(product)])
   })
 }
 
@@ -1109,13 +1203,25 @@ async function start() {
   await syncCatalogFromDb()
   await syncRemovedFromDb()
 
-  // Rename only the two legacy variant keys. Preserve all quantities and order history.
+  // Migrate legacy numeric and short-variant SKUs to colour-coded SKUs without losing stock.
   await withTransaction(async client => {
-    for (const [idx, variant] of catalogSvc.variants) {
-      if (isCustom(idx)) continue
-      const params = [variant.sku, catalogSvc.numericSku(idx)]
-      await client.query('UPDATE stock SET sku = $1 WHERE sku = $2', params)
-      await client.query('UPDATE variant_stock SET sku = $1 WHERE sku = $2', params)
+    for (let idx = 0; idx < catalog.names.length; idx++) {
+      if (!catalog.names[idx] || isCustom(idx)) continue
+      const newSku = catalog.sku(idx)
+      const oldSkus = new Set([catalogSvc.numericSku(idx), ...(catalogSvc.variants.get(idx)?.legacy || [])])
+      oldSkus.delete(newSku)
+      for (const oldSku of oldSkus) {
+        await client.query(
+          'INSERT INTO stock (sku, size, qty) SELECT $1, size, qty FROM stock WHERE sku = $2 ON CONFLICT (sku, size) DO NOTHING',
+          [newSku, oldSku]
+        )
+        await client.query('DELETE FROM stock WHERE sku = $1', [oldSku])
+        await client.query(
+          'INSERT INTO variant_stock (sku, color, size, qty) SELECT $1, color, size, qty FROM variant_stock WHERE sku = $2 ON CONFLICT (sku, color, size) DO NOTHING',
+          [newSku, oldSku]
+        )
+        await client.query('DELETE FROM variant_stock WHERE sku = $1', [oldSku])
+      }
     }
   })
   const skus = []

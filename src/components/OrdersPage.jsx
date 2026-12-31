@@ -1,13 +1,176 @@
-import { useEffect, useState } from 'react'
+import { courierLink } from '../data/couriers.mjs'
+import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { apiPost, orderHTML, canMove, sessionAction, money } from '../data/catalog'
+import { apiPost, customMetaMap, flatHTML, getSizes, link, canMove, removedProducts, sessionAction, money, names } from '../data/catalog'
 import { readProfileJSON, writeProfileJSON, clearLegacyProfileStorage } from '../lib/profileStore'
 import MemberAuth from './MemberAuth'
 import './OrdersPage.css'
 
+function orderLineThumbHTML(line) {
+  if (line.color) {
+    const galleries = customMetaMap.get(line.i)?.colorGalleries
+    const matchKey = galleries && Object.keys(galleries).find((k) => k.toLowerCase() === String(line.color).toLowerCase())
+    const list = matchKey ? galleries[matchKey] : null
+    const img = list?.find((g) => g.slot === 'front') || list?.[0]
+    if (img?.url) {
+      return `<div class="photo galleryPhoto" role="img" aria-label="${line.name}" style="background:url(${img.url}) center/cover no-repeat #efeeec"></div>`
+    }
+  }
+  return names[line.i] ? flatHTML(line.i) : '<div class="photo orderThumbFallback"></div>'
+}
+
+function OrderCard({ order, isHistory, onReorder }) {
+  const [copyLabel, setCopyLabel] = useState('Copy ID')
+  const [reorderNote, setReorderNote] = useState('')
+  const galleryRef = useRef(null)
+  const { shipment, status } = order
+  const stages = ['Confirmed', 'Packed', 'Shipped', 'Delivered']
+  const progress = stages.indexOf(status === 'Processing' ? 'Confirmed' : status)
+  const trackingUrl = shipment?.trackingUrl || courierLink(shipment?.courier, shipment?.trackingId)
+  const stackItems = order.lines.slice(0, 3)
+  const extraCount = Math.max(0, order.lines.length - 3)
+  function handleReorder() {
+    const validItems = order.lines
+      .filter((l) => Number.isInteger(l.i) && names[l.i] && !removedProducts.has(l.i) && getSizes(l.i).includes(l.size))
+      .map((l) => (l.color ? [l.i, l.size, l.color] : [l.i, l.size]))
+    if (!validItems.length) {
+      setReorderNote('These items are no longer available.')
+      return
+    }
+    const skipped = order.lines.length - validItems.length
+    setReorderNote(skipped ? `Added ${validItems.length} available item${validItems.length === 1 ? '' : 's'} (${skipped} unavailable).` : '')
+    onReorder?.(validItems)
+  }
+  async function copyTrackingId() {
+    try {
+      await navigator.clipboard.writeText(shipment.trackingId)
+      setCopyLabel('Copied')
+    } catch {
+      setCopyLabel('Select ID to copy')
+    }
+  }
+  return (
+    <article className="orderCard">
+      <header>
+        <strong>#{order.id.slice(0, 8).toUpperCase()}</strong>
+        <time>{new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</time>
+        <b>{status}</b>
+      </header>
+      <div className="orderMediaRow">
+        <button
+          type="button"
+          className={`orderStack${order.lines.length > 1 ? ' multi' : ''}`}
+          onClick={() => galleryRef.current?.showModal()}
+          aria-label={`View all ${order.lines.length} product image${order.lines.length === 1 ? '' : 's'}`}
+        >
+          {stackItems.map((line, index) => (
+            <span
+              key={index}
+              className="orderStackTile"
+              style={{ '--stack-i': index }}
+              dangerouslySetInnerHTML={{ __html: orderLineThumbHTML(line) }}
+            />
+          ))}
+          {extraCount > 0 && <span className="orderStackMore">+{extraCount}</span>}
+        </button>
+        <div className="orderMediaMeta">
+          <strong>{order.lines.length} {order.lines.length === 1 ? 'item' : 'items'}</strong>
+          <button type="button" className="orderViewBtn" onClick={() => galleryRef.current?.showModal()}>
+            {order.lines.length > 1 ? 'View all images' : 'View image'}
+          </button>
+        </div>
+      </div>
+      {progress >= 0 && (
+        <ol className="orderSteps" aria-label="Order progress" style={{ '--progress': progress / 3 }}>
+          {stages.map((stage, index) => (
+            <li key={stage} className={index <= progress ? 'reached' : ''}
+              aria-current={index === progress ? 'step' : undefined}>
+              {stage}
+            </li>
+          ))}
+        </ol>
+      )}
+      {shipment && (
+        <div className="orderTracking">
+          <div><strong>{shipment.courier}</strong>
+            <small>Shipped {new Date(shipment.shippedAt).toLocaleDateString('en-IN')}</small>
+            <div>Tracking ID · <code>{shipment.trackingId}</code></div>
+          </div>
+          <button type="button" onClick={copyTrackingId}>{copyLabel}</button>
+          {trackingUrl.startsWith('https://') && <a href={trackingUrl} target="_blank" rel="noopener noreferrer">Track shipment ↗</a>}
+        </div>
+      )}
+      {order.lines.map((line, index) => (
+        <div className="orderLine" key={index}>
+          <a href={link(line.i)}>{line.name} · {line.size}</a>
+          <span>{money(line.amount)}</span>
+        </div>
+      ))}
+      <div className="orderLine"><strong>{order.payment}</strong><strong>{money(order.total)}</strong></div>
+      <div className="orderActionsRow">
+        <details>
+          <summary>Delivery address</summary>
+          <p>{['name', 'address', 'city', 'state', 'pin', 'phone'].map(key => order.customer[key]).join(', ')}</p>
+        </details>
+        {isHistory && onReorder && (
+          <button type="button" className="orderReorderBtn" onClick={handleReorder}>
+            Reorder
+          </button>
+        )}
+      </div>
+      {reorderNote && <p className="orderReorderNote" role="status">{reorderNote}</p>}
+      {status === 'Awaiting payment' && order.url?.startsWith('https://') && <a className="pill" href={order.url}>Pay with Razorpay ↗</a>}
+      <dialog
+        ref={galleryRef}
+        className="orderMediaModal"
+        onClick={(e) => {
+          if (e.target === galleryRef.current) galleryRef.current.close()
+        }}
+      >
+        <div className="orderMediaHead">
+          <div className="orderMediaTitle">
+            <span className="orderMediaEyebrow">Order items</span>
+            <div>
+              <strong>#{order.id.slice(0, 8).toUpperCase()}</strong>
+              <span className="orderMediaBadge">{status}</span>
+            </div>
+            <small>{order.lines.length} {order.lines.length === 1 ? 'product' : 'products'} · {new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+          </div>
+          <button type="button" className="orderMediaClose" aria-label="Close images" onClick={() => galleryRef.current?.close()}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          </button>
+        </div>
+        <div className="orderMediaBody">
+          <div className="orderMediaGrid">
+            {order.lines.map((line, index) => (
+              <a key={index} href={link(line.i)} className="orderMediaItem">
+                <div className="orderMediaThumb" dangerouslySetInnerHTML={{ __html: orderLineThumbHTML(line) }} />
+                <div className="orderMediaInfo">
+                  <strong>{line.name}</strong>
+                  <span className="orderMediaSub">Size {line.size}{line.color ? ` · ${line.color}` : ''}</span>
+                  <b>{money(line.amount)}</b>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+        <div className="orderMediaFoot">
+          <span>{order.payment}</span>
+          <strong>Total {money(order.total)}</strong>
+        </div>
+      </dialog>
+    </article>
+  )
+}
+
 const tabs = [
   {
     id: 'orders',
+    label: 'My orders',
+    icon: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13v12H8M4 17H2V5m13 4h4l3 4v4h-2m-5 0h1"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>,
+  },
+  {
+    id: 'history',
     label: 'Order history',
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -48,7 +211,7 @@ const tabs = [
   },
 ]
 
-export default function OrdersPage({ member }) {
+export default function OrdersPage({ member, pushToCart, openBag }) {
   const [tab, setTab] = useState('orders')
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
@@ -99,6 +262,35 @@ export default function OrdersPage({ member }) {
       active = false
     }
   }, [member])
+
+  useEffect(() => {
+    if (!member?.logged || !['orders', 'history'].includes(tab)) return
+    let active = true
+    let pending = false
+    async function refresh() {
+      if (document.hidden || pending) return
+      pending = true
+      try {
+        const list = await apiPost('orders')
+        if (active) setOrders(list)
+      } catch (err) {
+        if (active) setError(err.message)
+      } finally {
+        pending = false
+      }
+    }
+    const timer = setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [member, tab])
+
+  const visibleOrders = orders?.filter(order =>
+    ['Cancelled', 'Delivered'].includes(order.status) === (tab === 'history')
+  )
 
   if (!member?.logged) {
     return <MemberAuth />
@@ -207,13 +399,22 @@ export default function OrdersPage({ member }) {
         </nav>
 
         <section className="profilePanel" aria-live="polite">
-          {tab === 'orders' && (
+          {(tab === 'orders' || tab === 'history') && (
             <div id="bodyArea">
-              {orders && orders.length > 0 ? (
-                <div dangerouslySetInnerHTML={{ __html: orders.map((o) => orderHTML(o)).join('') }} />
-              ) : orders && orders.length === 0 ? (
+              <h2 className="profileHeading">{tab === 'orders' ? 'My orders' : 'Order history'}</h2>
+              {visibleOrders?.length ? visibleOrders.map(order => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  isHistory={tab === 'history'}
+                  onReorder={(items) => {
+                    pushToCart?.(items)
+                    openBag?.()
+                  }}
+                />
+              )) : orders ? (
                 <div className="profileEmpty">
-                  <p>You haven&apos;t placed any orders yet.</p>
+                  <p>{tab === 'orders' ? 'No active orders.' : 'Delivered and cancelled orders will appear here.'}</p>
                   <a href="?page=shop">Continue shopping →</a>
                 </div>
               ) : (

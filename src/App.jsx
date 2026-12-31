@@ -1,5 +1,5 @@
 import { guestItems, guestKey } from './data/wishlist'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, startTransition, useLayoutEffect, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { names, slug, readCart, writeCart, refreshCatalog } from './data/catalog'
 import { fitItemHTML, fitStock, bindFit } from './lib/fit'
 import NoticeBar from './components/NoticeBar'
@@ -112,6 +112,11 @@ export default function App({ member }) {
     )
   }, [showModal])
 
+  useLayoutEffect(() => {
+    if (isAdminRoute || location.search !== search) return
+    if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [search, isAdminRoute])
+
   // Keep store links in the same document, including links in drawer HTML.
   useEffect(() => {
     if (isAdminRoute) return
@@ -137,7 +142,7 @@ export default function App({ member }) {
         history.pushState(null, '', url)
       }
       syncPage()
-      if (!url.hash) window.scrollTo({top:0, behavior:'instant'})
+      if (!url.hash && url.search === search) window.scrollTo({top:0, behavior:'instant'})
       else if (url.search === search) window.dispatchEvent(new HashChangeEvent('hashchange'))
     }
     document.addEventListener('click', followLink)
@@ -259,7 +264,7 @@ export default function App({ member }) {
   if (route === 'policies') {
     pageContent = <PoliciesPage />
   } else if (route === 'orders') {
-    pageContent = <OrdersPage member={member} />
+    pageContent = <OrdersPage member={member} pushToCart={pushToCart} openBag={openBag} />
   } else if (route === 'checkout') {
     pageContent = member?.logged
       ? <CheckoutPage member={member} onCartChange={handleCartChange} />
@@ -305,8 +310,8 @@ export default function App({ member }) {
         onOpenBag={openBag}
         onOpenMenu={openMenu}
       />
-      <Suspense key={search} fallback={<main aria-busy="true" aria-label="Loading page" className="routePending" />}>
-        {pageContent}
+      <Suspense fallback={<main aria-busy="true" aria-label="Loading page" className="routePending" />}>
+        <Fragment key={search}>{pageContent}</Fragment>
         {route !== 'policies' && route !== 'admin' && route !== 'checkout' && route !== 'orders' && params.get('category') !== 'Wishlist' && <ShoppingHelp />}
         <Footer onAbout={openAbout} onOpenBag={openBag} />
       </Suspense>

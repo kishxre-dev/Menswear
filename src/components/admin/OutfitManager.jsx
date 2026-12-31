@@ -1,3 +1,4 @@
+import AdminSelect from './AdminSelect'
 import { useRef, useState } from 'react'
 import { Edit3, Eye, EyeOff, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { outfitImage } from '../../data/catalog'
@@ -198,20 +199,20 @@ export default function OutfitManager({ outfits = [], products = [], onSave, onA
 
               <label className="ohFormField">
                 Top Piece
-                <select value={editing.topIdx} onChange={(e) => setEditing({ ...editing, topIdx: Number(e.target.value) })}>
+                <AdminSelect value={editing.topIdx} onChange={(e) => setEditing({ ...editing, topIdx: Number(e.target.value) })}>
                   {activeProducts.map((p) => (
                     <option key={p.idx} value={p.idx}>{p.name} ({p.sku})</option>
                   ))}
-                </select>
+                </AdminSelect>
               </label>
 
               <label className="ohFormField">
                 Bottom Piece
-                <select value={editing.bottomIdx} onChange={(e) => setEditing({ ...editing, bottomIdx: Number(e.target.value) })}>
+                <AdminSelect value={editing.bottomIdx} onChange={(e) => setEditing({ ...editing, bottomIdx: Number(e.target.value) })}>
                   {activeProducts.map((p) => (
                     <option key={p.idx} value={p.idx}>{p.name} ({p.sku})</option>
                   ))}
-                </select>
+                </AdminSelect>
               </label>
 
               <div className="ohFormField full">
@@ -246,13 +247,13 @@ export default function OutfitManager({ outfits = [], products = [], onSave, onA
 
               <label className="ohFormField">
                 Visibility
-                <select
+                <AdminSelect
                   value={editing.published ? 'published' : 'hidden'}
                   onChange={(e) => setEditing({ ...editing, published: e.target.value === 'published' })}
                 >
                   <option value="published">Published on Outfits</option>
                   <option value="hidden">Hidden</option>
-                </select>
+                </AdminSelect>
               </label>
             </div>
 

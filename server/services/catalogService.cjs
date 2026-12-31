@@ -102,9 +102,10 @@ function createCatalogService({ pool, catalog }) {
     sizes: catalog.sizes,
   }
 
-  const numericSku = catalog.sku
+  const numericSku = (i) => 'OH-' + String(Number(i) + 1).padStart(3, '0')
+  const colourSku = catalog.sku
   const variants = new Map()
-  catalog.sku = i => variants.get(Number(i))?.sku || numericSku(i)
+  catalog.sku = i => variants.get(Number(i))?.sku || colourSku(i)
   const customSizeMap = new Map()
   const customImageMap = new Map()
   const customGalleryMap = new Map()
@@ -112,7 +113,22 @@ function createCatalogService({ pool, catalog }) {
   const customMetaMap = new Map()
   let removedSet = new Set([18])
 
-  catalog.sizes = (i) => customSizeMap.get(i) || (i === oliveIndex ? ['28', '30', '32', '34', '36'] : builtIn.sizes(i))
+  // Built-in colour variants that can relocate if an older store already owns their default index.
+  const RELOCATABLE_VARIANTS = [
+    { key: 'navy-corduroy-shirt', defaultIdx: 38, base: 35, sku: 'OH-036B', legacy: ['OH-36B'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+    { key: 'olive-cargo-joggers', defaultIdx: 39, base: 30, sku: 'OH-031O', legacy: ['OH-31O'], sizes: ['28', '30', '32', '34', '36'] },
+  ]
+  const variantSlotMap = new Map()
+  let navyIndex
+  let oliveIndex
+
+  catalog.sizes = (i) => {
+    if (customSizeMap.has(i)) return customSizeMap.get(i)
+    for (const v of RELOCATABLE_VARIANTS) {
+      if (v.sizes && variantSlotMap.get(v.key) === i) return v.sizes
+    }
+    return builtIn.sizes(i)
+  }
   const getRemovedSet = () => removedSet
 
   async function syncRemovedFromDb() {
@@ -120,41 +136,82 @@ function createCatalogService({ pool, catalog }) {
     removedSet = new Set([18, ...rows.map((r) => r.idx)])
   }
 
-  // Older stores may already have custom products at the new variant default indices.
-  let navyIndex
-  let oliveIndex
+  async function nextFreeCatalogIdx(client, reservedSet) {
+    const { rows } = await client.query(`
+      SELECT GREATEST(
+        COALESCE((SELECT MAX(idx) FROM custom_products), -1),
+        COALESCE((SELECT MAX(idx) FROM catalog_slots), -1),
+        $1::int - 1
+      ) + 1 AS next_idx
+    `, [builtIn.count])
+    let candidate = Number(rows[0].next_idx)
+    while (reservedSet.has(candidate)) candidate++
+    return candidate
+  }
+
   async function reserveVariantIndices() {
-    const { rows: navyRows } = await pool.query(`
-      INSERT INTO catalog_slots (product_key, idx)
-      SELECT 'navy-corduroy-shirt', CASE WHEN EXISTS (
-        SELECT 1 FROM custom_products WHERE idx = 38
-      ) THEN (SELECT MAX(idx) + 1 FROM custom_products) ELSE 38 END
-      ON CONFLICT (product_key) DO UPDATE SET product_key = EXCLUDED.product_key
-      RETURNING idx
-    `)
-    navyIndex = navyRows[0].idx
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      // Serialize slot calibration so concurrent startups can never pick the same index.
+      await client.query('SELECT pg_advisory_xact_lock(7042001)')
 
-    const { rows: oliveRows } = await pool.query(`
-      INSERT INTO catalog_slots (product_key, idx)
-      SELECT 'olive-cargo-joggers', CASE WHEN EXISTS (
-        SELECT 1 FROM custom_products WHERE idx = 39
-      ) OR $1::int = 39 THEN GREATEST(COALESCE((SELECT MAX(idx) FROM custom_products), 0) + 1, $1::int + 1) ELSE 39 END
-      ON CONFLICT (product_key) DO UPDATE SET product_key = EXCLUDED.product_key
-      RETURNING idx
-    `, [navyIndex])
-    oliveIndex = oliveRows[0].idx
+      const { rows: customRows } = await client.query('SELECT idx FROM custom_products')
+      const { rows: slotRows } = await client.query('SELECT product_key, idx FROM catalog_slots')
+      const customIdxSet = new Set(customRows.map(r => r.idx))
+      const existingSlots = new Map(slotRows.map(r => [r.product_key, r.idx]))
+      const claimed = new Set()
 
-    if (navyIndex === 38 && oliveIndex === 39) return
-    const fields = ['names', 'prices', 'mrp', 'types', 'tones', 'cuts', 'descriptions']
-    const navySnap = Object.fromEntries(fields.map(f => [f, builtIn[f][38]]))
-    const oliveSnap = Object.fromEntries(fields.map(f => [f, builtIn[f][39]]))
-    for (const field of fields) {
-      builtIn[field][38] = undefined
-      builtIn[field][39] = undefined
+      // Keep non-relocatable catalog_slots reserved so built-in variants never collide with them.
+      const relocatableKeys = new Set(RELOCATABLE_VARIANTS.map(v => v.key))
+      for (const [key, idx] of existingSlots) {
+        if (!relocatableKeys.has(key)) claimed.add(idx)
+      }
+
+      for (const v of RELOCATABLE_VARIANTS) {
+        const stored = existingSlots.get(v.key)
+        let target = stored
+        const validStored = Number.isInteger(target) && !customIdxSet.has(target) && !claimed.has(target)
+        if (!validStored) {
+          const canUseDefault = !customIdxSet.has(v.defaultIdx) && !claimed.has(v.defaultIdx)
+          if (canUseDefault) {
+            target = v.defaultIdx
+          } else {
+            target = await nextFreeCatalogIdx(client, new Set([...customIdxSet, ...claimed]))
+          }
+          await client.query(
+            `INSERT INTO catalog_slots (product_key, idx) VALUES ($1, $2)
+             ON CONFLICT (product_key) DO UPDATE SET idx = EXCLUDED.idx`,
+            [v.key, target]
+          )
+        }
+        claimed.add(target)
+        variantSlotMap.set(v.key, target)
+      }
+
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw err
+    } finally {
+      client.release()
     }
-    for (const field of fields) {
-      builtIn[field][navyIndex] = navySnap[field]
-      builtIn[field][oliveIndex] = oliveSnap[field]
+
+    navyIndex = variantSlotMap.get('navy-corduroy-shirt')
+    oliveIndex = variantSlotMap.get('olive-cargo-joggers')
+
+    const fields = ['names', 'prices', 'mrp', 'types', 'tones', 'cuts', 'descriptions']
+    const snapshots = new Map()
+    for (const v of RELOCATABLE_VARIANTS) {
+      snapshots.set(v.key, Object.fromEntries(fields.map(f => [f, builtIn[f][v.defaultIdx]])))
+    }
+    for (const v of RELOCATABLE_VARIANTS) {
+      for (const field of fields) builtIn[field][v.defaultIdx] = undefined
+    }
+    for (const v of RELOCATABLE_VARIANTS) {
+      const target = variantSlotMap.get(v.key)
+      const snap = snapshots.get(v.key)
+      for (const field of fields) builtIn[field][target] = snap[field]
     }
   }
 
@@ -183,9 +240,10 @@ function createCatalogService({ pool, catalog }) {
 
     const { rows: customs } = await pool.query('SELECT idx, sku, data FROM custom_products ORDER BY idx ASC')
     variants.clear()
-    variants.set(37, { base: 0, sku: 'OH-1B' })
-    variants.set(navyIndex, { base: 35, sku: 'OH-36B' })
-    variants.set(oliveIndex, { base: 30, sku: 'OH-31O' })
+    variants.set(37, { base: 0, sku: 'OH-001BU', legacy: ['OH-1B'] })
+    for (const v of RELOCATABLE_VARIANTS) {
+      variants.set(variantSlotMap.get(v.key), { base: v.base, sku: v.sku, legacy: v.legacy || [] })
+    }
     for (const row of customs) {
       const p = row.data
       if (Number.isInteger(p.baseIndex)) variants.set(row.idx, { base: p.baseIndex, sku: row.sku })
@@ -208,6 +266,7 @@ function createCatalogService({ pool, catalog }) {
         brand: p.brand || 'OFFHOUR',
         status: p.status || 'published',
         featured: Boolean(p.featured),
+        colorSkus: p.colorSkus || {},
         colors: Array.isArray(p.colors) ? p.colors : p.color ? [p.color] : [],
         colorGalleries: p.colorGalleries && typeof p.colorGalleries === 'object' ? p.colorGalleries : {},
         attributes: p.attributes && typeof p.attributes === 'object' ? p.attributes : {},
@@ -255,6 +314,7 @@ function createCatalogService({ pool, catalog }) {
         brand: ov.brand ?? prev.brand,
         status: ov.status ?? prev.status,
         featured: ov.featured !== undefined ? Boolean(ov.featured) : prev.featured,
+        colorSkus: prev.colorSkus || {},
         colors: Array.isArray(ov.colors) ? ov.colors : prev.colors,
         colorGalleries: ov.colorGalleries && typeof ov.colorGalleries === 'object' ? ov.colorGalleries : prev.colorGalleries,
         attributes: ov.attributes && typeof ov.attributes === 'object' ? ov.attributes : prev.attributes,

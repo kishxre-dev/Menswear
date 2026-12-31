@@ -3,12 +3,12 @@ import firstView from './fit-check.html?raw'
 import './MixLayout.css'
 import HomeEdits, { NewIn } from './HomeEdits'
 import CategoryRail from './CategoryRail'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './NewDrop.css'
 import gsap from 'gsap'
 
 import {
-  names,
+  names, apiPost,
 
 
 
@@ -21,6 +21,14 @@ import {
 
 
 export default function HomePage({ member, saved, onSaved, onShowModal, getCart, pushToCart, openBag }) {
+  const [stock, setStock] = useState(null)
+  useEffect(() => {
+    let active = true
+    apiPost('stock').then(data => {
+      if (active) setStock(data.stock)
+    }).catch(() => {}) // Leave availability unknown when offline.
+    return () => { active = false }
+  }, [])
   const deckRef = useRef(null)
 
 
@@ -407,8 +415,8 @@ export default function HomePage({ member, saved, onSaved, onShowModal, getCart,
       </div>
 
       <CategoryRail />
-      <NewIn member={member} saved={saved} onSaved={onSaved} />
-      <HomeEdits member={member} saved={saved} onSaved={onSaved} />
+      <NewIn stock={stock} member={member} saved={saved} onSaved={onSaved} />
+      <HomeEdits stock={stock} member={member} saved={saved} onSaved={onSaved} />
       <CustomerReviews />
     </main>
   )

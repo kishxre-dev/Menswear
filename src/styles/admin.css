@@ -79,7 +79,7 @@
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 13px;
   font-weight: 500;
   color: var(--ink-soft);
@@ -107,7 +107,7 @@
   font-size: 11px;
   font-weight: 600;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
 }
@@ -169,7 +169,7 @@
   display: none;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--rule);
   align-items: center;
   justify-content: center;
@@ -249,7 +249,7 @@
   justify-content: center;
   gap: 7px;
   padding: 9px 16px;
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 13px;
   font-weight: 500;
   border: 1px solid var(--rule-strong);
@@ -324,7 +324,7 @@
   width: min(420px, 100%);
   background: #ffffff;
   border: 1px solid var(--rule);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 36px 32px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.04);
 }
@@ -365,7 +365,7 @@
   align-items: center;
   margin-top: 7px;
   border: 1px solid var(--rule-strong);
-  border-radius: 8px;
+  border-radius: 0;
   background: #ffffff;
   overflow: hidden;
 }
@@ -409,7 +409,7 @@
 .ohStatCard {
   background: #ffffff;
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -450,7 +450,7 @@
 .ohPanel {
   background: #ffffff;
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 22px;
   margin-bottom: 20px;
 }
@@ -484,7 +484,7 @@
   align-items: center;
   gap: 4px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 11px;
   font-weight: 600;
   background: var(--paper);
@@ -539,7 +539,7 @@
   width: 100%;
   margin: 0;
   padding: 9px 12px 9px 36px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--rule-strong);
   background: #ffffff;
   color: var(--ink);
@@ -549,7 +549,7 @@
 .ohSelect {
   margin: 0;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--rule-strong);
   background: #ffffff;
   color: var(--ink);
@@ -605,7 +605,7 @@
 .ohThumb {
   width: 46px;
   height: 54px;
-  border-radius: 6px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -631,7 +631,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 11px 14px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 13px;
   margin-bottom: 18px;
   border: 1px solid var(--rule);
@@ -706,7 +706,7 @@
   width: 100%;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   border: 1px solid var(--rule-strong);
   background: #ffffff;
   color: var(--ink);
@@ -735,7 +735,7 @@
 
 .ohUploadSlot {
   border: 1px dashed var(--rule-strong);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px;
   background: var(--paper);
   display: flex;
@@ -745,7 +745,7 @@
 
 .ohUploadPreview {
   aspect-ratio: 4 / 5;
-  border-radius: 6px;
+  border-radius: 0;
   background: #ffffff;
   border: 1px solid var(--rule);
   display: grid;
@@ -772,7 +772,7 @@ dialog.ohModal {
   max-height: 90svh;
   overflow-y: auto;
   border: 1px solid var(--rule);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 26px;
   background: #ffffff;
   color: var(--ink);
@@ -808,7 +808,7 @@ dialog.ohModal::backdrop {
 
 .ohStockCell {
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 10px 12px;
   background: var(--paper);
   display: flex;
@@ -833,7 +833,7 @@ dialog.ohModal::backdrop {
   padding: 5px;
   margin: 0;
   border: 1px solid var(--rule-strong);
-  border-radius: 6px;
+  border-radius: 0;
   background: #ffffff;
   font-size: 13px;
 }
@@ -879,3 +879,82 @@ dialog.ohModal::backdrop {
     grid-template-columns: 1fr;
   }
 }
+dialog.ohModal.shipmentForm { width: min(460px, 94vw); }
+.shipmentForm form { display: grid; gap: 16px; }
+.shipmentForm .ohModalHead { margin: 0; }
+.shipmentForm [role=alert] { color: #b32525; }
+.shipmentActions { display: flex; justify-content: flex-end; gap: 10px; }
+.courierPicker { border: 1px solid #ddd; border-radius: 0; background: white; }
+.courierPicker summary, .courierPicker button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.courierPicker summary::-webkit-details-marker { display: none; }
+.courierPicker summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.courierPicker[open] summary::after { transform: rotate(225deg); }
+.courierPicker > div { max-height: min(235px, 36dvh); overflow: auto; padding: 6px; border-top: 1px solid #eee; }
+.courierPicker button:is(:hover, [aria-pressed=true]) { background: #f2f2f2; }
+.courierPicker button[aria-pressed=true]::after { content: '✓'; }
+.shipmentForm form > a { text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+
+/* Storefront type and controls */
+body .ohAdminRoot :is(.ohTopTitle h1,.ohPanelHead h2,.ohModalHead h2,.ohAuthCard h1) {
+  font-family:"Barlow Condensed",sans-serif !important;
+  font-weight:700 !important;
+  text-transform:uppercase;
+  letter-spacing:.01em;
+  font-size:22px;
+}
+body .ohAdminRoot .ohTopTitle h1 { font-size:28px; }
+.ohAdminRoot .ohNavBtn { min-height:42px; }
+.ohAdminRoot .ohBtn { min-height:38px; }
+.ohAdminRoot .ohBtn.sm { min-height:34px; }
+.ohAdminRoot :is(.ohTable thead,.orderHead) { background:#f7f7f7; }
+.ohAdminRoot .orderHead,.ohAdminRoot .ohBadge {
+  text-transform:uppercase; letter-spacing:.05em; font-size:11px; font-weight:600;
+}
+.ohAdminRoot :is(.ohBtn,.ohNavBtn,.adminTrigger):focus-visible { outline:2px solid #111; outline-offset:2px; }
+.ohAdminRoot dialog.ohModal { overscroll-behavior:contain; }
+@media(max-width:640px) {
+  .ohAdminRoot dialog.ohModal { padding:16px; max-height:92dvh; }
+  .ohAdminRoot .ohTopBar { padding-inline:12px; }
+  body .ohAdminRoot .ohTopTitle h1 { font-size:22px; }
+  .ohAdminRoot .ohTopTitle { gap:7px; }
+}
+
+/* Isolate catalogue art from storefront positioning and cropping. */
+.ohAdminRoot :is(.boardPhoto,.ohThumb) { display:block; position:relative; object-fit:contain; }
+.ohAdminRoot :is(.boardPhoto,.ohThumb) .photo {
+  display:block; position:absolute; inset:0; margin:0; padding:0; transform:none;
+  width:100%; height:100%; aspect-ratio:auto; border-radius:0;
+}
+
+.ohAdminRoot dialog.ohConfirm { width:min(430px,92vw); padding:22px; }
+.ohConfirm .ohModalHead { padding-bottom:14px; margin:0; gap:12px; }
+.ohConfirm .ohModalHead button { display:grid; place-items:center; width:32px; height:32px; flex:none; }
+.ohConfirm .ohModalHead button:hover { background:var(--paper); }
+.ohConfirm p { margin:18px 0 24px; color:var(--ink-soft); line-height:1.6; overflow-wrap:anywhere; }
+.ohConfirmActions { display:grid; grid-template-columns:1fr 1.25fr; gap:10px; }
+.ohConfirmActions .ohBtn { min-height:44px; padding:8px; white-space:normal; }
+.ohConfirmActions .destructive { color:#fff; background:#c21832; border-color:#c21832; }
+.ohConfirmActions .destructive:hover:not(:disabled) { background:#a51027; border-color:#a51027; color:#fff; }
+.ohAdminRoot:has(.orderDialog[open]) .ohConfirm::backdrop { background:#1114; }
+@media(prefers-reduced-motion:no-preference) {
+  .ohConfirm[open] { animation:confirmEnter .18s ease-out; }
+}
+@keyframes confirmEnter { from { opacity:0; transform:translateY(8px); } }

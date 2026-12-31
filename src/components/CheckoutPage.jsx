@@ -56,8 +56,8 @@ export default function CheckoutPage({ member, onCartChange }) {
       return
     }
 
-    const lines = currentCart.map(([i, size]) => ({ i, size }))
-    const [{ stock }, q] = await Promise.all([apiPost('stock'), apiPost('quote', { lines })])
+    const lines = currentCart.map(([i, size, color]) => ({ i, size, color }))
+    const [{ stock, online }, q] = await Promise.all([apiPost('stock'), apiPost('quote', { lines })])
 
     if (ticket !== revision.current) return
     const required = new Map()
@@ -83,7 +83,7 @@ export default function CheckoutPage({ member, onCartChange }) {
 
     const renderView = () => {
       setCheckout({
-        address: activeAddr, quote: q, cart: currentCart, step, unavailable,
+        address: activeAddr, quote: q, online, cart: currentCart, step, unavailable,
         change: () => openAddressDrawer(false),
         navigate: target => {
           if (target > 1 && !activeAddr) return openAddressDrawer(false)
@@ -196,7 +196,7 @@ export default function CheckoutPage({ member, onCartChange }) {
     <main ref={mainRef} className="wrap store commerce purchasePage">
       <p id="msg" role="alert" ref={msgRef} />
       <div id="bodyArea" ref={bodyRef} hidden={!!checkout} />
-      {checkout && <Payment {...checkout} />}
+      {checkout && <Payment {...checkout} onCartChange={onCartChange} />}
       <dialog ref={drawerRef} className="addrDrawer" aria-label="Select delivery address" />
     </main>
   )

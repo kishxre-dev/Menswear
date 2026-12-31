@@ -1,3 +1,4 @@
+const { skuWithColour } = require('../src/data/variantCode.mjs')
 const names=['Night Hoodie','Roof Crew','Transit Tee'],prices=[2199,1699,1199]
 const types=['Hoodies','Sweatshirts','T-shirts'],tones=['Black','Heather grey','Black']
 const cuts=['Relaxed fit','Drop shoulder','Boxy fit']
@@ -12,7 +13,7 @@ descriptions.push('Red and black checks with a long hem and button cuffs.','A zi
 
 const mrp=[2499,1999,1199,1999,3999,1499,2499,2499,2599,1799,2199,2699]
 module.exports={names,prices,types,tones,cuts,descriptions,mrp,
-sku:i=>'OH-'+String(i+1).padStart(3,'0'),
+sku:i=>skuWithColour(i,tones[i]),
 sizes:i=>i<6?['S','M','L','XL','XXL']:['28','30','32','34','36'],
 quote(input){
  if(!Array.isArray(input)||!input.length||input.length>80)throw Error('Bag must contain 1 to 80 items')
@@ -143,7 +144,7 @@ cuts.push('Oversized')
 descriptions.push('A sage linen short-sleeve hoodie with drawstrings and a kangaroo pocket. Light, relaxed, made for warm days.')
 
 const priorSizes2=module.exports.sizes
-module.exports.sizes=i=>(i===30||i===34||i===39)?['28','30','32','34','36']:priorSizes2(i)
+module.exports.sizes=i=>(i===30||i===34||(i===39&&types[i]==='Joggers'))?['28','30','32','34','36']:priorSizes2(i)
 
 names.push('Night Hoodie - Burgundy')
 prices.push(prices[0])

@@ -518,3 +518,15 @@ body .merchRow .merchPrice s {color:#626262}
     font-size:20px;
   }
 }
+
+/* Keep the stock label crisp while fading only the merchandise. */
+body article[data-sold-out=true] :is(.pack,.merchPhoto) { background:#f2f2f2 }
+body article[data-sold-out=true] :is(.pack > span,.merchPhoto > div) { opacity:.45 }
+body article[data-sold-out=true] small.soldBadge {
+  position:absolute; inset:clamp(6px,1vw,10px) auto auto clamp(6px,1vw,10px);
+  z-index:2; background:#111; color:#fff; padding:.5em .65em;
+  font-size:clamp(9px,1vw,12px); font-weight:600; line-height:1.2; text-transform:uppercase;
+  border-radius:0; pointer-events:none;
+}
+body .catalogue .items article[data-sold-out=true] .cardPrice strong.sale,
+body .merchRow article[data-sold-out=true] .merchPrice:has(s) { color:#d82016 }

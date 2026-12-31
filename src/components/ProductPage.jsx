@@ -22,6 +22,7 @@ import {
   customMetaMap,
 } from '../data/catalog'
 import { ATTRIBUTE_DEFINITIONS, getCategoryAttributes } from '../data/categoryConfig'
+import { skuWithColour } from '../data/variantCode.mjs'
 
 
 const historyKey = 'offhour.recentlyViewed.v1'
@@ -79,14 +80,44 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
   const vest = types[id] === 'Inners' && !bottom
   const lowerBody = bottom || (!vest && groups.Bottomwear.includes(types[id]))
   const meta = customMetaMap.get(id)
-  const colorGalleryKeys = meta?.colorGalleries ? Object.keys(meta.colorGalleries) : []
+  const rawGalleryKeys = meta?.colorGalleries ? Object.keys(meta.colorGalleries) : []
+  const primaryColor = meta?.color || meta?.colors?.[0] || tones[id] || colors[id] || ''
+  const orderedColors = [
+    ...(primaryColor ? [primaryColor] : []),
+    ...(Array.isArray(meta?.colors) ? meta.colors : []),
+  ]
+  const colorGalleryKeys = [
+    ...orderedColors
+      .map((c) => rawGalleryKeys.find((k) => k.toLowerCase() === String(c).toLowerCase()))
+      .filter(Boolean),
+    ...rawGalleryKeys,
+  ].filter((k, idx, arr) => arr.indexOf(k) === idx)
   const [selectedColor, setSelectedColor] = useState('')
   const activeColor = selectedColor && meta?.colorGalleries?.[selectedColor] ? selectedColor : colorGalleryKeys[0] || ''
+  const activeColourLabel = activeColor || tones[id]
+  const activeSku =
+    (activeColor && meta?.colorSkus?.[activeColor]) ||
+    (colorGalleryKeys.length > 1 && activeColor ? skuWithColour(id, activeColor) : sku(id))
+  const baseHeading = productHeading(id)
+  const displayHeading =
+    colorGalleryKeys.length > 1 && activeColor
+      ? baseHeading.includes(' \u2013 ')
+        ? baseHeading.replace(/ \u2013 .*$/, ' \u2013 ' + activeColor)
+        : baseHeading + ' \u2013 ' + activeColor
+      : baseHeading
+  const activeGalleryList = activeColor && meta?.colorGalleries?.[activeColor]?.length ? meta.colorGalleries[activeColor] : null
+  const spreadFront = activeGalleryList
+    ? activeGalleryList.find((g) => g.slot === 'front') || activeGalleryList[0]
+    : null
+  const spreadImageHTML = spreadFront
+    ? `<div class="photo galleryPhoto" role="img" aria-label="${names[id]} ${activeColourLabel}" style="background:url(${spreadFront.url}) center/cover no-repeat #e1dfdd"></div>`
+    : flatHTML(id)
+
   const gallery =
-    activeColor && meta?.colorGalleries?.[activeColor]?.length
-      ? meta.colorGalleries[activeColor].map((g) => ({
+    activeGalleryList
+      ? activeGalleryList.map((g) => ({
           label: g.label || 'Photo',
-          html: `<div class="photo galleryPhoto" role="img" aria-label="${names[id]} ${activeColor} ${g.label || ''}" style="background:url(${g.url}) center/contain no-repeat #e1dfdd"></div>`,
+          html: `<div class="photo galleryPhoto" role="img" aria-label="${names[id]} ${activeColor} ${g.label || ''}" style="background:url(${g.url}) center/cover no-repeat #e1dfdd"></div>`,
         }))
       : productGallery(id)
 
@@ -101,6 +132,9 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
   }
 
   useEffect(() => {
+    setSelectedColor('')
+    setGalleryIdx(0)
+    setZoomed(false)
     if (!document.querySelector('link[rel="canonical"]')) document.title = names[id] + ' — OFFHOUR'
     apiPost('stock')
       .then((data) => setStock(data.stock))
@@ -147,7 +181,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
       setWarning('Choose a size first.')
       return
     }
-    const items = Array.from({ length: qty }, () => [id, selected])
+    const items = Array.from({ length: qty }, () => colorGalleryKeys.length > 1 ? [id, selected, activeColor] : [id, selected])
     button.disabled = true
     pushToCart(items)
     await flyToBag(items, button).catch(() => {})
@@ -214,10 +248,10 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
     const orderedKeys = getCategoryAttributes(types[id])
     for (const key of orderedKeys) {
       if (key === 'suitableFor') {
-        const colVal = savedAttrs.colour || tones[id]
+        const colVal = activeColourLabel || savedAttrs.colour || tones[id]
         if (colVal) specRows.push(['Colour', colVal])
       }
-      const val = savedAttrs[key]
+      const val = key === 'colour' ? activeColourLabel : savedAttrs[key]
       const label = ATTRIBUTE_DEFINITIONS[key]?.label
       if (val && label) {
         specRows.push([label, val])
@@ -227,11 +261,11 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
       }
     }
     if (!orderedKeys.includes('suitableFor')) {
-      const colVal = savedAttrs.colour || tones[id]
+      const colVal = activeColourLabel || savedAttrs.colour || tones[id]
       if (colVal) specRows.push(['Colour', colVal])
     }
-    if (!highlights.some(([l]) => l === 'Colour') && (savedAttrs.colour || tones[id])) {
-      highlights.push(['Colour', savedAttrs.colour || tones[id]])
+    if (!highlights.some(([l]) => l === 'Colour') && (activeColourLabel || savedAttrs.colour || tones[id])) {
+      highlights.push(['Colour', activeColourLabel || savedAttrs.colour || tones[id]])
     }
   } else {
     highlights.push(
@@ -240,7 +274,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
       [lowerBody ? 'Length' : 'Sleeve', sleeveOrFit],
       ['Pattern', pattern],
       [lowerBody ? 'Rise' : 'Collar', collarOrRise],
-      ['Colour', tones[id]]
+      ['Colour', activeColourLabel]
     )
     specRows.push(
       ['Brand', meta?.brand || 'OFFHOUR'],
@@ -252,21 +286,21 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
       ['Pattern', pattern],
       [lowerBody ? 'Rise' : 'Collar', collarOrRise],
       ['Fabric Care', id === 18 ? 'Spot Clean Only' : 'Gentle Machine Wash'],
-      ['Colour', tones[id]],
+      ['Colour', activeColourLabel],
       ['Suitable For', occasion || 'Everyday Wear']
     )
   }
   const facts = [
-    ['Category', types[id]], ['Colour', tones[id]], ['Fit / style', cuts[id]],
-    ['Occasion', occasion], ['Product code', sku(id)],
+    ['Category', types[id]], ['Colour', activeColourLabel], ['Fit / style', cuts[id]],
+    ['Occasion', occasion], ['Product code', activeSku],
     [stock ? 'In stock' : 'Sizes', stock ? availableSizes.join(' · ') || 'Sold out' : sizeList.join(' · ')],
   ]
-  const account = {member,saved,onSaved}
+  const account = {member,saved,onSaved,stock}
   const variants = colourVariants(id)
   return (
     <main className="wrap store pdp">
       <div className="path">
-        <a href="?">Home</a> / <a href="?page=shop">Shop all</a> / {names[id]}
+        <a href="?">Home</a> / <a href="?page=shop">Shop all</a> / {displayHeading}
       </div>
       <div className="detail">
         <div>
@@ -309,8 +343,8 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
           </div>
         </div>
         <div className="info">
-          <div className="sku">{types[id]}{meta?.subcategory ? ` · ${meta.subcategory}` : ''} &nbsp; / &nbsp; {sku(id)}</div>
-          <div className="nameLine"><h1 className="title">{productHeading(id)}</h1><SaveProduct {...account} i={id}/></div>
+          <div className="sku">{types[id]}{meta?.subcategory ? ` · ${meta.subcategory}` : ''} &nbsp; / &nbsp; {activeSku}</div>
+          <div className="nameLine"><h1 className="title">{displayHeading}</h1><SaveProduct {...account} i={id}/></div>
           <div className="amount" dangerouslySetInnerHTML={{ __html: dealHTML(id) + money(prices[id]) }} />
           <p>{descriptions[id]}</p>
           <div className="shade" aria-live="polite">{activeColor || tones[id]}</div>
@@ -326,21 +360,27 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
             </div>
           )}
           {colorGalleryKeys.length > 1 && (
-            <div className="sizes" style={{ marginTop: 8, marginBottom: 14 }}>
-              {colorGalleryKeys.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={activeColor === c}
-                  onClick={() => {
-                    setSelectedColor(c)
-                    setGalleryIdx(0)
-                    setZoomed(false)
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
+            <div className="productColours" role="group" aria-label="Product colour">
+              {colorGalleryKeys.map((c) => {
+                const matchKey = Object.keys(swatches).find((k) => k.toLowerCase() === c.toLowerCase())
+                const dotColor = (matchKey ? swatches[matchKey] : '') || c
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    title={c}
+                    aria-label={c}
+                    aria-pressed={activeColor === c}
+                    onClick={() => {
+                      setSelectedColor(c)
+                      setGalleryIdx(0)
+                      setZoomed(false)
+                    }}
+                  >
+                    <span style={{ backgroundColor: dotColor }} />
+                  </button>
+                )
+              })}
             </div>
           )}
           <div className="line">
@@ -445,7 +485,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
                   </div>
                   <div>
                     <dt>Country of Origin</dt>
-                    <dd>{meta?.manufacturerInfo?.countryOfOrigin || 'India'}</dd>
+                    <dd>India, Tamilnadu</dd>
                   </div>
                   <div className="full">
                     <dt>Name and address of the Manufacturer</dt>
@@ -490,7 +530,7 @@ export default function ProductPage({ member, saved, onSaved, id, onShowModal, p
       </section>
       {!!alternatives.length && <ProductRow {...account} products={alternatives} heading="More styles" sectionId="similar"/>}
       <section className="spread">
-        <div dangerouslySetInnerHTML={{__html:flatHTML(id)}}/>
+        <div dangerouslySetInnerHTML={{__html:spreadImageHTML}}/>
         <div><small>The details</small><h2>{cuts[id]}</h2>
           <dl className="productFacts">
               {facts.filter(([, value]) => value).map(([label, value]) => (

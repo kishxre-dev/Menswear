@@ -1,15 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { groups, sessionAction } from '../data/catalog'
 import { clearLegacyProfileStorage } from '../lib/profileStore'
 
 const catUrl = (t) => '?page=shop' + (t ? '&category=' + encodeURIComponent(t) : '')
 
 export default function MenuSheet({ dialogRef, member, onAbout, onSearch }) {
+  const [activeGroup, setActiveGroup] = useState(null)
   useEffect(() => {
     const sheet = dialogRef.current
     if (!sheet) return
     const onClose = () => {
-      sheet.querySelectorAll('details[open]').forEach(group => { group.open = false })
+      setActiveGroup(null)
       document.querySelector('[aria-label=Menu]')?.setAttribute('aria-expanded', 'false')
     }
     const onClick = (e) => {
@@ -53,10 +54,15 @@ export default function MenuSheet({ dialogRef, member, onAbout, onSearch }) {
         <a href="/#drop">New in</a>
         <a href="?page=shop">Shop all</a>
         {Object.entries(groups).map(([name, values]) => (
-          <details key={name} name="shop-group">
-            <summary>{name}</summary>
-            <div>{values.map(t => <a key={t} href={catUrl(t)}>{t}</a>)}</div>
-          </details>
+          <div key={name} className="drawerGroup">
+            <button type="button" aria-expanded={activeGroup === name} aria-controls={'drawer-' + name}
+              onClick={() => setActiveGroup(current => current === name ? null : name)}>
+              {name}
+            </button>
+            <div className="drawerPanel" id={'drawer-' + name} inert={activeGroup !== name}>
+              <div>{values.map(t => <a key={t} href={catUrl(t)}>{t}</a>)}</div>
+            </div>
+          </div>
         ))}
         <a href="?page=outfits">Outfits</a>
         <a className="drawerSale" href={catUrl('Offers')}>Sale</a>

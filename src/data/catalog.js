@@ -1,3 +1,4 @@
+import { skuWithColour } from './variantCode.mjs'
 export const names = [
   'Night Hoodie', 'Roof Crew', 'Transit Tee',
   'Signal Flannel', 'Arc Bomber', 'Dawn Shirt',
@@ -339,7 +340,7 @@ export const productImages = {
   },
 }
 
-export const sku = (i) => variantCodes.get(Number(i)) || 'OH-' + String(i + 1).padStart(3, '0')
+export const sku = (i) => variantCodes.get(Number(i)) || skuWithColour(i, tones[i] || colors[i])
 export const money = (i) => '₹' + i.toLocaleString('en-IN')
 export const slug = (i) => (names[i] || '').toLowerCase().replaceAll(' ', '-')
 export const link = (i) => '?product=' + encodeURIComponent(slug(i))
@@ -351,7 +352,7 @@ export const removedProducts = new Set([18])
 
 let navyIndex = 38
 let oliveIndex = 39
-const variantCodes = new Map([[37, 'OH-1B'], [navyIndex, 'OH-36B'], [oliveIndex, 'OH-31O']])
+const variantCodes = new Map([[37, 'OH-001BU'], [navyIndex, 'OH-036B'], [oliveIndex, 'OH-031O']])
 const colourGroups = [[0, 37], [35, navyIndex], [30, oliveIndex]]
 
 function placeVariantSlots(nextNavy, nextOlive) {
@@ -370,6 +371,10 @@ function placeVariantSlots(nextNavy, nextOlive) {
   moodItems.Casual = moodItems.Casual.map(i => i === navyIndex ? nextNavy : i)
   moodItems.Streetwear = moodItems.Streetwear.map(i => i === oliveIndex ? nextOlive : i)
   moodItems.Activewear = moodItems.Activewear.map(i => i === oliveIndex ? nextOlive : i)
+  variantCodes.delete(navyIndex)
+  variantCodes.delete(oliveIndex)
+  variantCodes.set(nextNavy, 'OH-036B')
+  variantCodes.set(nextOlive, 'OH-031O')
   colourGroups[1] = [35, nextNavy]
   colourGroups[2] = [30, nextOlive]
   navyIndex = nextNavy
@@ -460,7 +465,9 @@ export function applyDynamicCatalog(payload) {
         fabric: p.fabric || '',
         collar: p.collar || '',
         featured: Boolean(p.featured),
+        color: p.color || (Array.isArray(p.colors) && p.colors[0]) || '',
         colors: Array.isArray(p.colors) ? p.colors : [],
+        colorSkus: p.colorSkus && typeof p.colorSkus === 'object' ? p.colorSkus : {},
         colorGalleries: p.colorGalleries && typeof p.colorGalleries === 'object' ? p.colorGalleries : {},
         attributes: p.attributes && typeof p.attributes === 'object' ? p.attributes : {},
         detailDescription: p.detailDescription || '',
@@ -492,7 +499,9 @@ export function applyDynamicCatalog(payload) {
         fabric: ov.fabric ?? prev.fabric ?? '',
         collar: ov.collar ?? prev.collar ?? '',
         featured: ov.featured !== undefined ? Boolean(ov.featured) : Boolean(prev.featured),
+        color: ov.color || (Array.isArray(ov.colors) && ov.colors[0]) || prev.color || '',
         colors: Array.isArray(ov.colors) ? ov.colors : prev.colors || [],
+        colorSkus: ov.colorSkus && typeof ov.colorSkus === 'object' ? ov.colorSkus : prev.colorSkus || {},
         colorGalleries: ov.colorGalleries && typeof ov.colorGalleries === 'object' ? ov.colorGalleries : prev.colorGalleries || {},
         attributes: ov.attributes && typeof ov.attributes === 'object' ? ov.attributes : prev.attributes || {},
         detailDescription: ov.detailDescription !== undefined ? ov.detailDescription : prev.detailDescription || '',
@@ -549,23 +558,26 @@ export function photoHTML(i) {
   return `<div class="photo p${i}"></div>`
 }
 
+// Standalone images can be fitted freely. Sheet-backed products need the
+// precise background size and position supplied by flatHTML instead.
+export function frontImageUrl(i) {
+  const gallery = customGalleriesMap.get(i)
+  const url = customImagesMap.get(i) || gallery?.find(photo => photo.slot === 'front')?.url || gallery?.[0]?.url
+  if (url) return url
+  if (productImages[i]?.front) return productImages[i].front
+  if (i === 26) return '/images/custom-OH-027-front.webp'
+  if (i === 25) return '/images/ash-hoodie-front.webp'
+  if (i === 24) return '/images/moss-shirt-front.webp?v=2'
+  return null
+}
+
 export function flatHTML(i) {
-  if (productImages[i] && !customImagesMap.has(i) && !customGalleriesMap.has(i)) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(${productImages[i].front}) center/cover #e1dfdd"></div>`
+  const url = frontImageUrl(i)
+  if (url) {
+    const bg = customImagesMap.has(i) ? '#1a1a1a' : ({24:'#dfd0b8',25:'#cfc4b6',26:'#d7c3aa'})[i] || '#e1dfdd'
+    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(${escHTML(url)}) center/cover ${bg}"></div>`
   }
-  const customImg = customImagesMap.get(i)
-  if (customImg) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(${customImg}) center/cover #1a1a1a"></div>`
-  }
-  if (i === 26) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/custom-OH-027-front.webp) center/cover #d7c3aa"></div>`
-  }
-  if (i === 25) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/ash-hoodie-front.webp) center/cover #cfc4b6"></div>`
-  }
-  if (i === 24) {
-    return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/moss-shirt-front.webp?v=2) center/cover #dfd0b8"></div>`
-  }
+  if (i >= 24) return ''
   if (i >= 20) {
     return `<div class="photo flat" role="img" aria-label="${escHTML(names[i])}" style="background:url(/images/four.webp) ${(i % 2) * 100}% ${i >= 22 ? 100 : 0}% /200% 200%"></div>`
   }
@@ -664,7 +676,7 @@ export function productGallery(i) {
   if (customGal && customGal.length) {
     return customGal.map((g) => ({
       label: g.label || 'Photo',
-      html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} ${g.label || ''}" style="background:url(${g.url}) center/${g.url.startsWith('/products/blue-oxford-shirt-') ? 'cover' : 'contain'} no-repeat #e1dfdd"></div>`,
+      html: `<div class="photo galleryPhoto" role="img" aria-label="${escHTML(names[i])} ${g.label || ''}" style="background:url(${g.url}) center/cover no-repeat #e1dfdd"></div>`,
     }))
   }
   if (i === 26) {
@@ -772,29 +784,6 @@ export async function apiPost(path, data = {}) {
     if (path === 'quote') return localQuoteFallback(data.lines)
     if (path === 'orders') {
       try { return JSON.parse(localStorage.getItem('ohStaticOrders') || '[]') } catch { return [] }
-    }
-    if (path === 'checkout') {
-      const q = localQuoteFallback(data.lines)
-      const order = {
-        ...q,
-        id: data.id || crypto.randomUUID(),
-        customer: {
-          name: data.name,
-          phone: data.phone,
-          address: data.address,
-          city: data.city,
-          state: data.state,
-          pin: data.pin,
-        },
-        date: new Date().toISOString(),
-        payment: 'COD',
-        status: 'Confirmed',
-      }
-      try {
-        const prev = JSON.parse(localStorage.getItem('ohStaticOrders') || '[]')
-        localStorage.setItem('ohStaticOrders', JSON.stringify([order, ...prev]))
-      } catch {}
-      return order
     }
     throw Error('Service unavailable on static hosting.')
   }

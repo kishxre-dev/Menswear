@@ -91,13 +91,13 @@ export default function CustomerManager({ customers = [], orders = [] }) {
               </button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
-              <div style={{ background: 'var(--paper)', padding: 14, borderRadius: 8 }}>
+              <div style={{ background: 'var(--paper)', padding: 14, }}>
                 <div className="ohSku">Contact Details</div>
                 <div style={{ marginTop: 6 }}>Phone: <strong>{selected.phone}</strong></div>
                 <div>Email: {selected.email || 'Not provided'}</div>
                 <div>Joined: {selected.createdAt ? new Date(selected.createdAt).toLocaleDateString('en-IN') : '—'}</div>
               </div>
-              <div style={{ background: 'var(--paper)', padding: 14, borderRadius: 8 }}>
+              <div style={{ background: 'var(--paper)', padding: 14, }}>
                 <div className="ohSku">Purchase Summary</div>
                 <div style={{ marginTop: 6 }}>Total orders: <strong>{selected.totalOrders}</strong></div>
                 <div>Total purchase amount: <strong>{money(selected.totalSpent)}</strong></div>
